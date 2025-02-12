@@ -62,6 +62,7 @@ perf:
 
 else
  LIBUNWIND_local = $(top_builddir)/src/libunwind.la
+ LIBUNWIND_internal = $(top_builddir)/src/libunwind-local.la
 if ARCH_IA64
  noinst_PROGRAMS_arch += ia64-test-dyn1
  check_SCRIPTS_arch +=	run-ia64-test-dyn1
@@ -85,7 +86,8 @@ endif #!ARCH_IA64
 
 if ARCH_AARCH64
   check_PROGRAMS_arch += Garm64-test-sve-signal Larm64-test-sve-signal   \
-                         aarch64-test-plt aarch64-test-frame-record
+                         aarch64-test-plt \
+                         Laarch64-test-frame-record Gaarch64-test-frame-record
 endif
 
  check_PROGRAMS_cdep +=	Gtest-bt Ltest-bt				 \
@@ -131,6 +133,14 @@ endif
 if ARCH_PPC32
   # https://github.com/libunwind/libunwind/issues/561
   XFAIL_TESTS += Ltest-cxx-exceptions
+endif
+
+if USE_ELF32
+ check_PROGRAMS_cdep += test-elf32-find-section
+endif
+
+if USE_ELF64
+ check_PROGRAMS_cdep += test-elf64-find-section
 endif
 
 if ARCH_IA64
@@ -200,7 +210,7 @@ endif
 
 noinst_PROGRAMS = $(noinst_PROGRAMS_common) $(noinst_PROGRAMS_cdep) \
 	$(noinst_PROGRAMS_arch)
-noinst_HEADERS = ident.h
+noinst_HEADERS = ident.h unw_test.h
 
 do_test_subst = sed -e 's,[@]TESTS[@],$(TESTS),g' \
                     -e 's,[@]XFAIL_TESTS[@],$(XFAIL_TESTS),g' \
@@ -238,13 +248,16 @@ Lx64_test_dwarf_expressions_SOURCES =  Lx64-test-dwarf-expressions.c \
 Garm64_test_sve_signal_SOURCES = Garm64-test-sve-signal.c
 Larm64_test_sve_signal_SOURCES = Larm64-test-sve-signal.c
 aarch64_test_plt_SOURCES = aarch64-test-plt.c
-aarch64_test_frame_record_SOURCES = aarch64-test-frame-record.c
+Laarch64_test_frame_record_SOURCES = aarch64-test-frame-record.c
+Gaarch64_test_frame_record_SOURCES = aarch64-test-frame-record.c
 
 if COMPILER_SUPPORTS_MARCH_ARMV8_A_SVE
- Garm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve
- Larm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve
+ Garm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve $(UNW_EXTRA_SVE_FLAGS)
+ Larm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve $(UNW_EXTRA_SVE_FLAGS)
 endif
-XFAIL_TESTS += Garm64-test-sve-signal Larm64-test-sve-signal
+
+# https://github.com/libunwind/libunwind/issues/512
+# XFAIL_TESTS += Garm64-test-sve-signal Larm64-test-sve-signal
 
 Gtest_init_SOURCES = Gtest-init.cxx
 Ltest_init_SOURCES = Ltest-init.cxx
@@ -266,8 +279,13 @@ Ltest_nocalloc_SOURCES = Ltest-nocalloc.c
 Gtest_trace_SOURCES = Gtest-trace.c ident.c
 Ltest_trace_SOURCES = Ltest-trace.c ident.c
 Ltest_mem_validate_SOURCES = Ltest-mem-validate.c
+Gtest_get_proc_name_SOURCES = Gtest-get_proc_name.c
+test_elf32_find_section_SOURCES = test-elf32-find-section.c
+test_elf64_find_section_SOURCES = test-elf64-find-section.c
+test_debuglink_SOURCES = test-debuglink.c
 
 LIBUNWIND = $(top_builddir)/src/libunwind-$(arch).la
+LIBUNWIND_arch = $(top_builddir)/src/libunwind-arch-$(arch).la
 LIBUNWIND_ptrace = $(top_builddir)/src/libunwind-ptrace.la
 LIBUNWIND_coredump = $(top_builddir)/src/libunwind-coredump.la
 
@@ -302,7 +320,10 @@ Gtest_concurrent_LDADD = $(LIBUNWIND) $(LIBUNWIND_local) $(PTHREADS_LIB)
 x64_unwind_badjmp_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_dyn1_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_exc_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
-Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local) $(BACKTRACELIB)
+Gtest_get_proc_name_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+test_elf32_find_section_LDADD = $(LIBUNWIND_internal)
+test_elf64_find_section_LDADD = $(LIBUNWIND_internal)
+Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_rt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_sig_context_LDADD = $(LIBUNWIND) 
@@ -352,4 +373,6 @@ Lx64_test_dwarf_expressions_LDADD = $(LIBUNWIND_local)
 Garm64_test_sve_signal_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Larm64_test_sve_signal_LDADD = $(LIBUNWIND_local)
 aarch64_test_plt_LDADD = $(LIBUNWIND)
-aarch64_test_frame_record_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+Laarch64_test_frame_record_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+Laarch64_test_frame_record_LDADD = $(LIBUNWIND_internal)
+Gaarch64_test_frame_record_LDADD = $(LIBUNWIND_arch)
