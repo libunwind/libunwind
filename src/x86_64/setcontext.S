@@ -36,6 +36,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 	.type _Ux86_64_setcontext, @function
 
 _Ux86_64_setcontext:
+	.cfi_startproc
+	_CET_ENDBR
 
 #if defined __linux__ || defined __sun
         /* restore fp state */
@@ -106,7 +108,7 @@ _Ux86_64_setcontext:
 	sub    $0x10,%rsp
 	pop    %rdi
 	retq
-
+	.cfi_endproc
 	.size _Ux86_64_setcontext, . - _Ux86_64_setcontext
 
       /* We do not need executable stack.  */
