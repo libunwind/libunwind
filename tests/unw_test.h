@@ -32,6 +32,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#include "compiler.h"
+
 /**
  * Exit values for test programs.
  * Based on https://www.gnu.org/software/automake/manual/html_node/Scripts_002dbased-Testsuites.html
@@ -46,6 +48,26 @@ enum {
   UNW_TEST_EXIT_SKIP        = 77,  /**< Test should be skipped */
   UNW_TEST_EXIT_HARD_ERROR  = 99   /**< Test program itself has failed */
 };
+
+/**
+ * Skip the test when it is built with AddressSanitizer enabled.
+ *
+ * ASan replaces the allocator and deliberately faults on accesses to invalid
+ * memory, so tests that interpose on malloc() or that unwind over inaccessible
+ * memory cannot work when it is enabled.  Use at the top of main() in such
+ * tests, passing a short explanation of why the test cannot run.
+ */
+#define UNW_TEST_SKIP_IF_ASAN(reason)                                   \
+  do                                                                    \
+    {                                                                   \
+      if (RUNNING_WITH_ASAN)                                            \
+        {                                                               \
+          fprintf (stderr, "skipping under AddressSanitizer: %s\n",     \
+                   reason);                                             \
+          return UNW_TEST_EXIT_SKIP;                                    \
+        }                                                               \
+    }                                                                   \
+  while (0)
 
 /**
  * libunwind test assertion macro
