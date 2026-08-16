@@ -79,6 +79,9 @@ typedef struct
   /* many more fields here, but they are unused by this code */
 } stack_frame_t;
 
+/* The ABI requires the stack pointer to be quadword aligned.  */
+#define STACK_ALIGN 16
+
 
 int
 unw_step (unw_cursor_t * cursor)
@@ -130,6 +133,14 @@ unw_step (unw_cursor_t * cursor)
          the back chain.  This is very crude and won't be able to unwind
          any registers besides the IP, SP, and LR. */
 
+      /* An unaligned CFA means the frame is bogus.  */
+      if (c->dwarf.cfa & (STACK_ALIGN - 1))
+        {
+          Debug (2, "unaligned CFA 0x%08lx, stopping unwind\n",
+                 (unsigned long) c->dwarf.cfa);
+          return -UNW_EBADFRAME;
+        }
+
       back_chain_offset = ((void *) &dummy.back_chain - (void *) &dummy);
       lr_save_offset = ((void *) &dummy.lr_save - (void *) &dummy);
 
@@ -147,6 +158,12 @@ unw_step (unw_cursor_t * cursor)
         /* Unless the cursor or stack is corrupt or uninitialized we've most
            likely hit the top of the stack */
         return 0;
+      if (c->dwarf.cfa & (STACK_ALIGN - 1))
+        {
+          Debug (2, "unaligned back chain 0x%08lx, stopping unwind\n",
+                 (unsigned long) c->dwarf.cfa);
+          return -UNW_EBADFRAME;
+        }
 
       lr_save_loc = DWARF_LOC (c->dwarf.cfa + lr_save_offset, 0);
 
