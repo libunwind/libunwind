@@ -43,14 +43,20 @@ access_mem (unw_addr_space_t as UNUSED, unw_word_t addr, unw_word_t *val, int wr
   if (write != 0)
     return -1;
 
-  const unw_word_t *paddr = (const unw_word_t*) addr;
+  uintptr_t start = (uintptr_t) mock_mem_start;
+  uintptr_t end = (uintptr_t) mock_mem_end;
 
-  if ((void*) paddr < mock_mem_start || (void*) paddr > mock_mem_end)
+  /* The whole word has to be inside the mock region: a real accessor would
+     fail rather than read past the end of a mapping.  Compare integers, as
+     ADDR need not point into the region at all.  */
+  if (addr < start || addr > end || end - addr < sizeof (*val))
     {
       return -1;
     }
 
-  *val = *paddr;
+  /* The caller may ask for an address that is only instruction-aligned, so
+     copy the word out rather than dereferencing a misaligned pointer.  */
+  memcpy (val, (const void *) addr, sizeof (*val));
   return 0;
 }
 
