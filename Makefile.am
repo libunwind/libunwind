@@ -14,6 +14,9 @@ endif BUILD_NTO
 if ARCH_AARCH64
 include_HEADERS += include/api/libunwind-aarch64.h
 endif
+if ARCH_ALPHA
+include_HEADERS += include/api/libunwind-alpha.h
+endif
 if ARCH_ARM
 include_HEADERS += include/api/libunwind-arm.h
 endif
@@ -82,37 +85,53 @@ noinst_HEADERS = include/dwarf.h include/dwarf_i.h include/dwarf-eh.h	\
 	include/tdep-aarch64/dwarf-config.h				\
 	include/tdep-aarch64/jmpbuf.h					\
 	include/tdep-aarch64/libunwind_i.h				\
+	include/tdep-alpha/dwarf-config.h include/tdep-alpha/jmpbuf.h include/tdep-alpha/libunwind_i.h \
 	include/tdep-arm/dwarf-config.h	include/tdep-arm/ex_tables.h	\
 	include/tdep-arm/jmpbuf.h include/tdep-arm/libunwind_i.h	\
+	include/tdep-hppa/jmpbuf.h include/tdep-hppa/dwarf-config.h	\
+	include/tdep-hppa/libunwind_i.h					\
 	include/tdep-ia64/jmpbuf.h include/tdep-ia64/rse.h 		\
 	include/tdep-ia64/libunwind_i.h	include/tdep-ia64/script.h	\
-	include/tdep-hppa/libunwind_i.h					\
-	include/tdep-hppa/jmpbuf.h include/tdep-hppa/dwarf-config.h	\
-	include/tdep-mips/libunwind_i.h					\
+	include/tdep-loongarch64/dwarf-config.h				\
+	include/tdep-loongarch64/jmpbuf.h				\
+	include/tdep-loongarch64/libunwind_i.h				\
 	include/tdep-mips/jmpbuf.h include/tdep-mips/dwarf-config.h	\
-	include/tdep-x86/libunwind_i.h					\
-	include/tdep-x86/jmpbuf.h include/tdep-x86/dwarf-config.h	\
-	include/tdep-x86_64/libunwind_i.h				\
-	include/tdep-x86_64/jmpbuf.h include/tdep-x86_64/dwarf-config.h \
+	include/tdep-mips/libunwind_i.h					\
+	include/tdep-or1k/dwarf-config.h				\
+	include/tdep-or1k/jmpbuf.h include/tdep-or1k/libunwind_i.h	\
 	include/tdep-ppc32/dwarf-config.h				\
 	include/tdep-ppc32/jmpbuf.h include/tdep-ppc32/libunwind_i.h	\
 	include/tdep-ppc64/dwarf-config.h				\
 	include/tdep-ppc64/jmpbuf.h include/tdep-ppc64/libunwind_i.h	\
-	include/tdep-sh/dwarf-config.h					\
-	include/tdep-sh/jmpbuf.h include/tdep-sh/libunwind_i.h		\
-	include/tdep-s390x/dwarf-config.h				\
-	include/tdep-s390x/jmpbuf.h include/tdep-s390x/libunwind_i.h	\
-	include/tdep-or1k/dwarf-config.h				\
-	include/tdep-or1k/jmpbuf.h include/tdep-or1k/libunwind_i.h	\
 	include/tdep-riscv/dwarf-config.h				\
 	include/tdep-riscv/jmpbuf.h include/tdep-riscv/libunwind_i.h	\
-	include/tdep-loongarch64/dwarf-config.h				\
-	include/tdep-loongarch64/jmpbuf.h				\
-	include/tdep-loongarch64/libunwind_i.h				\
+	include/tdep-s390x/dwarf-config.h				\
+	include/tdep-s390x/jmpbuf.h include/tdep-s390x/libunwind_i.h	\
+	include/tdep-sh/dwarf-config.h					\
+	include/tdep-sh/jmpbuf.h include/tdep-sh/libunwind_i.h		\
+	include/tdep-sparc64/dwarf-config.h include/tdep-sparc64/jmpbuf.h include/tdep-sparc64/libunwind_i.h \
+	include/tdep-x86/jmpbuf.h include/tdep-x86/dwarf-config.h	\
+	include/tdep-x86/libunwind_i.h					\
+	include/tdep-x86_64/jmpbuf.h include/tdep-x86_64/dwarf-config.h \
+	include/tdep-x86_64/libunwind_i.h				\
 	include/tdep/libunwind_i.h					\
 	include/tdep/jmpbuf.h include/tdep/dwarf-config.h
 
-EXTRA_DIST = include/api/libunwind-common.h.in
+EXTRA_DIST = CMakeLists.txt \
+             cross \
+             include/api/libunwind-common.h.in \
+             include/api/meson.build \
+             include/config.h.cmake.in \
+             include/meson.build \
+             include/remote \
+             include/tdep/meson.build \
+             LICENSE \
+             meson.build \
+             meson_options.txt \
+             scripts \
+             SECURITY.md \
+             subprojects/liblzma.wrap \
+             subprojects/zlib.wrap
 
 MAINTAINERCLEANFILES = \
 	Makefile.in \
