@@ -112,7 +112,7 @@ noinst_HEADERS = include/dwarf.h include/dwarf_i.h include/dwarf-eh.h	\
 	include/tdep/libunwind_i.h					\
 	include/tdep/jmpbuf.h include/tdep/dwarf-config.h
 
-EXTRA_DIST = include/libunwind-common.h.in
+EXTRA_DIST = include/api/libunwind-common.h.in
 
 MAINTAINERCLEANFILES = \
 	Makefile.in \
