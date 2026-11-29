@@ -42,8 +42,10 @@ EXTRA_DIST = NOTES libc-requirements.md libunwind.trans				\
 	libunwind-ptrace.tex \
 	libunwind-setjmp.tex			\
 	libunwind-nto.tex \
+	meson.build \
 	unw_apply_reg_state.tex						\
 	unw_backtrace.tex						\
+	unw_backtrace2.3						\
 	unw_flush_cache.tex						\
 	unw_get_accessors.tex						\
 	unw_get_proc_info.tex						\

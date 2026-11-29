@@ -346,7 +346,9 @@ libunwind_la_SOURCES_local =                   \
 	$(libunwind_la_SOURCES_local_nounwind) \
 	$(libunwind_la_SOURCES_local_unwind)
 
-noinst_HEADERS += os-linux.h
+noinst_HEADERS += os-linux.h os-qnx.h
+
+noinst_HEADERS += dwarf/Gfind_proc_info_i.h
 
 libunwind_dwarf_common_la_SOURCES = dwarf/global.c
 
@@ -1505,7 +1507,13 @@ libunwind_la_LIBADD += $(UNW_CRT_LIBADD) \
 
 noinst_HEADERS += unwind/unwind-internal.h
 
-EXTRA_DIST = $(libunwind_la_EXTRAS_ia64) abi
+EXTRA_DIST = $(libunwind_la_EXTRAS_ia64) \
+             abi \
+             CMakeLists.txt \
+             coredump/README \
+             ia64/NOTES \
+             meson.build \
+             remote
 
 MAINTAINERCLEANFILES = Makefile.in
 
