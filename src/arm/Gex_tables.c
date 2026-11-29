@@ -146,6 +146,28 @@ arm_exidx_apply_cmd (struct arm_exbuf_data *edata, struct dwarf_cursor *c)
   return ret;
 }
 
+/* A bounded reader over the unwind instructions of one entry.  The operand
+   bytes of an instruction belong to the entry, so an instruction cut short
+   by the end of the entry must not pick up whatever follows it: the reader
+   yields zero past the end and records that it did, which lets the operand
+   decode run to completion before the entry is refused.  */
+struct arm_exidx_insn_reader
+  {
+    const uint8_t *insn;
+    const uint8_t *end;
+    int            truncated;
+  };
+
+static uint8_t
+arm_exidx_insn_read (struct arm_exidx_insn_reader *insns)
+{
+  if (insns->insn < insns->end)
+    return *insns->insn++;
+
+  insns->truncated = 1;
+  return 0;
+}
+
 /**
  * Decodes the given unwind instructions into arm_exbuf_data and calls
  * arm_exidx_apply_cmd that applies the command onto the dwarf_cursor.
@@ -153,17 +175,16 @@ arm_exidx_apply_cmd (struct arm_exbuf_data *edata, struct dwarf_cursor *c)
 HIDDEN int
 arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
 {
-#define READ_OP() *buf++
   assert(buf != NULL);
   assert(len > 0);
 
-  const uint8_t *end = buf + len;
+  struct arm_exidx_insn_reader insns = { buf, buf + len, 0 };
   int ret;
   struct arm_exbuf_data edata;
 
-  while (buf < end)
+  while (insns.insn < insns.end)
     {
-      uint8_t op = READ_OP ();
+      uint8_t op = arm_exidx_insn_read (&insns);
       if ((op & 0xc0) == 0x00)
         {
           edata.cmd = ARM_EXIDX_CMD_DATA_POP;
@@ -176,7 +197,7 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
         }
       else if ((op & 0xf0) == 0x80)
         {
-          uint8_t op2 = READ_OP ();
+          uint8_t op2 = arm_exidx_insn_read (&insns);
           if (op == 0x80 && op2 == 0x00)
             edata.cmd = ARM_EXIDX_CMD_REFUSED;
           else
@@ -208,11 +229,11 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
       else if (op == ARM_EXTBL_OP_FINISH)
         {
           edata.cmd = ARM_EXIDX_CMD_FINISH;
-          buf = end;
+          insns.insn = insns.end;
         }
       else if (op == 0xb1)
         {
-          uint8_t op2 = READ_OP ();
+          uint8_t op2 = arm_exidx_insn_read (&insns);
           if (op2 == 0 || (op2 & 0xf0))
             edata.cmd = ARM_EXIDX_CMD_RESERVED;
           else
@@ -227,8 +248,9 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
           uint8_t byte, shift = 0;
           do
             {
-              byte = READ_OP ();
-              offset |= (byte & 0x7f) << shift;
+              byte = arm_exidx_insn_read (&insns);
+              if (shift < 32)
+                offset |= (uint32_t) (byte & 0x7f) << shift;
               shift += 7;
             }
           while (byte & 0x80);
@@ -238,7 +260,7 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
       else if (op == 0xb3 || op == 0xc8 || op == 0xc9)
         {
           edata.cmd = ARM_EXIDX_CMD_VFP_POP;
-          edata.data = READ_OP ();
+          edata.data = arm_exidx_insn_read (&insns);
           if (op == 0xc8)
             edata.data |= ARM_EXIDX_VFP_SHIFT_16;
           if (op != 0xb3)
@@ -259,11 +281,11 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
       else if (op == 0xc6)
         {
           edata.cmd = ARM_EXIDX_CMD_WREG_POP;
-          edata.data = READ_OP ();
+          edata.data = arm_exidx_insn_read (&insns);
         }
       else if (op == 0xc7)
         {
-          uint8_t op2 = READ_OP ();
+          uint8_t op2 = arm_exidx_insn_read (&insns);
           if (op2 == 0 || (op2 & 0xf0))
             edata.cmd = ARM_EXIDX_CMD_RESERVED;
           else
@@ -275,6 +297,12 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
       else
         edata.cmd = ARM_EXIDX_CMD_RESERVED;
 
+      if (insns.truncated)
+        {
+          Debug (1, "truncated unwind instruction\n");
+          return -UNW_EINVAL;
+        }
+
       ret = arm_exidx_apply_cmd (&edata, c);
       if (ret < 0)
         return ret;
@@ -282,16 +310,38 @@ arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
   return 0;
 }
 
+/* A bounded writer over the caller's instruction buffer.  The entry itself
+   says how many words of unwind instructions follow, so the buffer cannot be
+   assumed to be large enough: bytes that do not fit are dropped and recorded,
+   and the entry is then refused rather than extracted in part.  */
+struct arm_exidx_insn_writer
+  {
+    uint8_t *buf;
+    size_t   buf_len;
+    size_t   buf_index;
+    int      overflow;
+  };
+
+static void
+arm_exidx_insn_write (struct arm_exidx_insn_writer *insns, uint32_t value)
+{
+  if (insns->buf_index < insns->buf_len)
+    insns->buf[insns->buf_index++] = (uint8_t) value;
+  else
+    insns->overflow = 1;
+}
+
 /**
  * Reads the entry from the given cursor and extracts the unwind instructions
- * into buf.  Returns the number of the extracted unwind insns or 
- * -UNW_ESTOPUNWIND if the special bit pattern ARM_EXIDX_CANT_UNWIND (0x1) was
- * found.
+ * into buf, which holds buf_len bytes.  Returns the number of the extracted
+ * unwind insns, -UNW_ESTOPUNWIND if the special bit pattern
+ * ARM_EXIDX_CANT_UNWIND (0x1) was found, or -UNW_EINVAL if the entry carries
+ * more instructions than buf can hold.
  */
 HIDDEN int
-arm_exidx_extract (struct dwarf_cursor *c, uint8_t *buf)
+arm_exidx_extract (struct dwarf_cursor *c, uint8_t *buf, size_t buf_len)
 {
-  int nbuf = 0;
+  struct arm_exidx_insn_writer insns = { buf, buf_len, 0, 0 };
   unw_word_t entry = (unw_word_t) c->pi.unwind_info;
   unw_word_t addr;
   uint32_t data;
@@ -311,15 +361,15 @@ arm_exidx_extract (struct dwarf_cursor *c, uint8_t *buf)
   if (data == ARM_EXIDX_CANT_UNWIND)
     {
       Debug (2, "0x1 [can't unwind]\n");
-      nbuf = -UNW_ESTOPUNWIND;
+      return -UNW_ESTOPUNWIND;
     }
   else if (data & ARM_EXIDX_COMPACT)
     {
       Debug (2, "%p compact model %d [%8.8x]\n", (void *)addr,
              (data >> 24) & 0x7f, data);
-      buf[nbuf++] = (uint8_t) (data >> 16);
-      buf[nbuf++] = (uint8_t) (data >> 8);
-      buf[nbuf++] = (uint8_t) data;
+      arm_exidx_insn_write (&insns, data >> 16);
+      arm_exidx_insn_write (&insns, data >> 8);
+      arm_exidx_insn_write (&insns, data);
     }
   else
     {
@@ -343,10 +393,10 @@ arm_exidx_extract (struct dwarf_cursor *c, uint8_t *buf)
             }
           else
             {
-              buf[nbuf++] = (uint8_t) (data >> 16);
+              arm_exidx_insn_write (&insns, data >> 16);
             }
-          buf[nbuf++] = (uint8_t) (data >> 8);
-          buf[nbuf++] = (uint8_t) data;
+          arm_exidx_insn_write (&insns, data >> 8);
+          arm_exidx_insn_write (&insns, data);
         }
       else
         {
@@ -359,30 +409,37 @@ arm_exidx_extract (struct dwarf_cursor *c, uint8_t *buf)
                                        c->as_arg) < 0)
             return -UNW_EINVAL;
           n_table_words = data >> 24;
-          buf[nbuf++] = (uint8_t) (data >> 16);
-          buf[nbuf++] = (uint8_t) (data >> 8);
-          buf[nbuf++] = (uint8_t) data;
+          arm_exidx_insn_write (&insns, data >> 16);
+          arm_exidx_insn_write (&insns, data >> 8);
+          arm_exidx_insn_write (&insns, data);
           extbl_data += 8;
         }
-      assert (n_table_words <= 5);
       unsigned j;
-      for (j = 0; j < n_table_words; j++)
+      for (j = 0; j < n_table_words && !insns.overflow; j++)
         {
           if ((*c->as->acc.access_mem)(c->as, extbl_data, &data, 0,
                                        c->as_arg) < 0)
             return -UNW_EINVAL;
           extbl_data += 4;
-          buf[nbuf++] = (uint8_t) (data >> 24);
-          buf[nbuf++] = (uint8_t) (data >> 16);
-          buf[nbuf++] = (uint8_t) (data >> 8);
-          buf[nbuf++] = (uint8_t) data;
+          arm_exidx_insn_write (&insns, data >> 24);
+          arm_exidx_insn_write (&insns, data >> 16);
+          arm_exidx_insn_write (&insns, data >> 8);
+          arm_exidx_insn_write (&insns, data);
         }
     }
 
-  if (nbuf > 0 && buf[nbuf - 1] != ARM_EXTBL_OP_FINISH)
-    buf[nbuf++] = ARM_EXTBL_OP_FINISH;
+  if (insns.buf_index > 0
+      && insns.buf[insns.buf_index - 1] != ARM_EXTBL_OP_FINISH)
+    arm_exidx_insn_write (&insns, ARM_EXTBL_OP_FINISH);
 
-  return nbuf;
+  if (insns.overflow)
+    {
+      Debug (1, "unwind entry needs more than %zu instruction bytes\n",
+             buf_len);
+      return -UNW_EINVAL;
+    }
+
+  return (int) insns.buf_index;
 }
 
 static int
