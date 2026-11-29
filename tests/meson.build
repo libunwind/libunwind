@@ -616,7 +616,7 @@ if not unw_remote_only
         _exe = executable(
             'test-elf32-find-section',
             'test-elf32-find-section.c',
-            link_with: libunwind_internal_lib,
+            link_with: libunwind_internal_local_lib,
             include_directories: _inc,
             dependencies: [libc_deps],
             override_options: _opts,
@@ -644,7 +644,7 @@ if not unw_remote_only
         _exe = executable(
             'test-elf64-find-section',
             'test-elf64-find-section.c',
-            link_with: libunwind_internal_lib,
+            link_with: libunwind_internal_local_lib,
             include_directories: _inc,
             dependencies: [libc_deps],
             override_options: _opts,
