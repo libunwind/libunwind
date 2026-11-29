@@ -348,6 +348,8 @@ libunwind_la_SOURCES_local =                   \
 
 noinst_HEADERS += os-linux.h
 
+noinst_HEADERS += dwarf/Gfind_proc_info_i.h
+
 libunwind_dwarf_common_la_SOURCES = dwarf/global.c
 
 libunwind_dwarf_local_la_SOURCES =             \

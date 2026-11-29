@@ -461,16 +461,6 @@ Laarch64_test_signal_frame_LDADD = $(LIBUNWIND_local)
 Gaarch64_test_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 aarch64_test_lr_fallback_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
 
-# Copy scripts from source directory to build directory (for cross builds)
-# Use .PHONY to prevent VPATH from resolving targets to source directory
-.PHONY: run-coredump-unwind run-coredump-unwind-mdi
-
-run-coredump-unwind:
-	test $(abs_srcdir)/run-coredump-unwind -ef $@ || cp $(abs_srcdir)/run-coredump-unwind $@
-
-run-coredump-unwind-mdi:
-	test $(abs_srcdir)/run-coredump-unwind-mdi -ef $@ || cp $(abs_srcdir)/run-coredump-unwind-mdi $@
-
 # Also copy scripts with .sh extension (for other scripts)
 # Using explicit absolute path and .PHONY to avoid VPATH issues
 .PHONY: %.sh
