@@ -43,12 +43,17 @@ AM_LDFLAGS = $(LD_FLAGS_UNW_CET)
 
 LOG_DRIVER = $(SHELL) $(UNW_TESTDRIVER)
 
-EXTRA_DIST =	run-ia64-test-dyn1 run-ptrace-mapper run-ptrace-misc	\
-		run-debuglink \
-		run-coredump-unwind \
-		run-coredump-unwind-mdi check-namespace.sh.in \
-		test-runner.in \
-		Gtest-nomalloc.c
+EXTRA_DIST = check-namespace.sh.in \
+             Gtest-nomalloc.c \
+             meson.build \
+             perf-startup \
+             run-coredump-unwind \
+             run-coredump-unwind-mdi \
+             run-debuglink \
+             run-ia64-test-dyn1 \
+             run-ptrace-mapper \
+             run-ptrace-misc \
+             test-runner.in
 
 CLEANFILES = test-runner
 MAINTAINERCLEANFILES = Makefile.in
