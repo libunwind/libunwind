@@ -706,6 +706,18 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'x64-test-rbp-fallback',
+            'x64-test-rbp-fallback.c',
+            'x64-test-rbp-fallback-asm.S',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     elif target_machine.cpu_family() == 'aarch64'
         _exe = executable(
             'aarch64-test-plt',

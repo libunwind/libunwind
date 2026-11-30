@@ -256,7 +256,7 @@ _try_rbp_frame_walk(struct cursor *c)
    */
   c->dwarf.loc[RBP] = DWARF_VAL_LOC (c, new_rbp);
   c->dwarf.loc[RIP] = DWARF_MEM_LOC (c, cur_rbp + 8);
-  c->dwarf.loc[RSP] = DWARF_MEM_LOC (c, cur_rbp + 16);
+  c->dwarf.loc[RSP] = DWARF_VAL_LOC (c, cur_rbp + 16);
 
   dwarf_get (&c->dwarf, c->dwarf.loc[RSP], &c->dwarf.cfa);
   dwarf_get (&c->dwarf, c->dwarf.loc[RIP], &c->dwarf.ip);

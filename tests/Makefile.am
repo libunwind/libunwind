@@ -91,7 +91,8 @@ if ARCH_PPC64
  check_PROGRAMS_arch += ppc64-test-altivec ppc64-test-plt
 else  #!ARCH_PPC64
 if ARCH_X86_64
- check_PROGRAMS_arch +=	Gx64-test-dwarf-expressions Lx64-test-dwarf-expressions x64-unwind-badjmp-signal-frame
+ check_PROGRAMS_arch +=	Gx64-test-dwarf-expressions Lx64-test-dwarf-expressions x64-unwind-badjmp-signal-frame \
+			x64-test-rbp-fallback
 endif #ARCH X86_64
 endif #!ARCH_PPC64
 endif #!ARCH_IA64
@@ -293,6 +294,9 @@ Lx64_test_dwarf_expressions_SOURCES =  Lx64-test-dwarf-expressions.c \
   x64-test-dwarf-expressions.S
 Gx64_test_dwarf_expressions_CFLAGS = $(UNW_CET_CFLAGS)
 Lx64_test_dwarf_expressions_CFLAGS = $(UNW_CET_CFLAGS)
+x64_test_rbp_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+x64_test_rbp_fallback_SOURCES = x64-test-rbp-fallback.c \
+                                x64-test-rbp-fallback-asm.S
 
 Garm_test_debug_frame_bt_SOURCES = Garm-test-debug-frame-bt.c ident.c
 Larm_test_debug_frame_bt_SOURCES = Larm-test-debug-frame-bt.c ident.c
@@ -387,6 +391,7 @@ Ltest_init_local_signal_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_bt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_concurrent_LDADD = $(LIBUNWIND) $(LIBUNWIND_local) $(PTHREADS_LIB)
 x64_unwind_badjmp_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+x64_test_rbp_fallback_LDADD = $(LIBUNWIND_local)
 Gtest_dyn1_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_exc_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_get_proc_name_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
