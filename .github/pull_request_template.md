@@ -1,7 +1,9 @@
 ## Summary
 
+<!--
 Briefly describe the purpose of this change. Please use complete English sentences and paragraph
 breaks as if this is to be read by humans and not AI.
+-->
 
 Fixes: #<issue-number>
 
@@ -19,16 +21,17 @@ Please check all that apply:
 - [ ] Other
 
 ## Technical Details
-
+<!-- 
 Describe the implementation and any important design decisions.
 
 - What was changed?
 - Why was the change needed?
 - Were any alternate approaches considered?
+-->
 
 ## Affected Platforms
 
-Please check all platforms that were tested or are expected to be affected.
+<!-- Please check all platforms that were tested or are expected to be affected. -->
 
 ### Operating Systems
 
@@ -59,7 +62,7 @@ Please check all platforms that were tested or are expected to be affected.
 
 ## Testing
 
-Describe how this change was tested.
+<!-- Describe how this change was tested. -->
 
 ### Build Testing
 
@@ -73,23 +76,23 @@ Describe how this change was tested.
 - [ ] Cross-compiled only
 - [ ] Not tested (explain below)
 
-Details:
+<!-- Describe why the change was not tested here. -->
 
 ## ABI / API Impact
-- [ ] No ABI changes
-- [ ] No API changes
 - [ ] ABI change (describe below)
 - [ ] API change (describe below)
 
-Details:
+<!-- Describe the API or ABI changes here. -->
 
 ## Documentation
 - [ ] Documentation update not needed
 - [ ] Documentation updated
 
+<!--
 ## Checklist
 - [ ] Commit messages are clear and descriptive
 - [ ] Code follows existing project style
 - [ ] New tests were added where appropriate
 - [ ] All relevant CI checks pass
 - [ ] I have considered impacts on other architectures/platforms
+-->
