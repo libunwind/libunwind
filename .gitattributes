@@ -1,0 +1,5 @@
+# Source control and repo metafiles should not be distributed.
+.gitattributes export-ignore
+.github        export-ignore
+.github/**     export-ignore
+**/.gitignore  export-ignore
