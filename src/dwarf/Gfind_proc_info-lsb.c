@@ -135,12 +135,14 @@ load_debug_frame (const char *file, char **buf, size_t *bufsize, int is_local)
           return 1;
         }
 
-      Elf_W (Chdr) *chdr = (shdr->sh_offset + ei.image);
+      /* The section need not be aligned, e.g. Go uses an alignment of 1. */
+      Elf_W (Chdr) chdr;
+      memcpy (&chdr, shdr->sh_offset + ei.image, sizeof (chdr));
 #ifdef HAVE_ZLIB
       unsigned long destSize;
-      if (chdr->ch_type == ELFCOMPRESS_ZLIB)
+      if (chdr.ch_type == ELFCOMPRESS_ZLIB)
 	{
-	  *bufsize = destSize = chdr->ch_size;
+	  *bufsize = destSize = chdr.ch_size;
 
 	  GET_MEMORY (*buf, *bufsize);
 	  if (!*buf)
@@ -151,8 +153,8 @@ load_debug_frame (const char *file, char **buf, size_t *bufsize, int is_local)
 	    }
 
 	  ret = uncompress((unsigned char *)*buf, &destSize,
-			   shdr->sh_offset + ei.image + sizeof(*chdr),
-			   shdr->sh_size - sizeof(*chdr));
+			   shdr->sh_offset + ei.image + sizeof(chdr),
+			   shdr->sh_size - sizeof(chdr));
 	  if (ret != Z_OK)
 	    {
 	      Debug (2, "failed to decompress zlib .debug_frame, skipping\n");
@@ -168,7 +170,7 @@ load_debug_frame (const char *file, char **buf, size_t *bufsize, int is_local)
 #endif /* HAVE_ZLIB */
 	{
 	  Debug (2, "unknown compression type %d, skipping\n",
-		 chdr->ch_type);
+		 chdr.ch_type);
           mi_munmap(ei.image, ei.size);
 	  return 1;
         }
