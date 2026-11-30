@@ -1,0 +1,10 @@
+#!/bin/sh
+
+# Unwind a core dump of crasher-debug-frame, which has its CFI only in
+# .debug_frame, and a realigned stack frame described by DWARF expressions.
+# The coredump accessors unwind it remotely, so the expressions must be read
+# from the local copy of .debug_frame and not from the target.
+
+crasher=${1:-crasher-debug-frame}
+[ $# -gt 0 ] && shift
+exec "${0%/*}/run-coredump-unwind" "$crasher" "$@"

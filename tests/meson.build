@@ -1041,5 +1041,30 @@ if not unw_remote_only
                 workdir: meson.current_build_dir(),
             )
         endif
+        if target_machine.cpu_family() == 'x86_64' and cfg.has('CONFIG_DEBUG_FRAME')
+            # CFI only in .debug_frame, and a realigned frame with DWARF
+            # expressions.
+            _crasher_df = executable(
+                'crasher-debug-frame',
+                'crasher.c',
+                c_args: [
+                    '-g',
+                    '-fno-exceptions',
+                    '-fno-asynchronous-unwind-tables',
+                    '-fno-unwind-tables',
+                    '-DCRASHER_REALIGN',
+                ],
+                include_directories: _inc,
+                dependencies: libc_deps,
+                override_options: _opts,
+            )
+            test(
+                'run-coredump-unwind-debug-frame',
+                sh,
+                args: [files('run-coredump-unwind-debug-frame'), _crasher_df, _exe],
+                depends: [_crasher_df, _exe],
+                workdir: meson.current_build_dir(),
+            )
+        endif
     endif
 endif
