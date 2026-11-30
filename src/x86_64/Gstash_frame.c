@@ -41,16 +41,19 @@ tdep_stash_frame (struct dwarf_cursor *d, struct dwarf_reg_state *rs)
          rs->reg.where[RBP], rs->reg.val[RBP], DWARF_GET_LOC(d->loc[RBP]),
          rs->reg.where[RSP], rs->reg.val[RSP], DWARF_GET_LOC(d->loc[RSP]));
 
-  if (rs->reg.where[DWARF_CFA_REG_COLUMN] == DWARF_WHERE_EXPR &&
-    rs->reg.where[RBP] == DWARF_WHERE_EXPR) {
+  char cfa_where = rs->reg.where[DWARF_CFA_REG_COLUMN];
+  if ((cfa_where == DWARF_WHERE_EXPR || cfa_where == DWARF_WHERE_LOCAL_EXPR) &&
+    rs->reg.where[RBP] == cfa_where) {
     /* Check for GCC generated alignment frame for rsp.  A simple
      * def_cfa_expr that loads a constant offset from rbp, where the
      * address of the rip was pushed on the stack */
     unw_word_t cfa_addr = rs->reg.val[DWARF_CFA_REG_COLUMN];
     unw_word_t rbp_addr = rs->reg.val[RBP];
     unw_word_t cfa_offset;
+    void *arg;
+    unw_addr_space_t as = dwarf_expr_as (d, cfa_where, &arg);
 
-    int ret = dwarf_stack_aligned(d, cfa_addr, rbp_addr, &cfa_offset);
+    int ret = dwarf_stack_aligned(as, arg, cfa_addr, rbp_addr, &cfa_offset);
     if (ret) {
       f->frame_type = UNW_X86_64_FRAME_ALIGNED;
       f->cfa_reg_offset = cfa_offset;

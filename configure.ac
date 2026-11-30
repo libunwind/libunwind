@@ -468,6 +468,7 @@ if test x$enable_debug_frame = xyes; then
   AC_DEFINE([CONFIG_DEBUG_FRAME], [], [Enable Debug Frame])
 fi
 AC_MSG_RESULT([$enable_debug_frame])
+AM_CONDITIONAL(CONFIG_DEBUG_FRAME, test x$enable_debug_frame = xyes)
 
 AC_MSG_CHECKING([whether to block signals during mutex ops])
 AC_ARG_ENABLE(block_signals,

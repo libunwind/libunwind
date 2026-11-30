@@ -189,46 +189,44 @@ read_operand (unw_addr_space_t as, unw_accessors_t *a,
 }
 
 HIDDEN int
-dwarf_stack_aligned(struct dwarf_cursor *c, unw_word_t cfa_addr,
+dwarf_stack_aligned(unw_addr_space_t as, void *arg, unw_word_t cfa_addr,
                     unw_word_t rbp_addr, unw_word_t *cfa_offset) {
   unw_accessors_t *a;
   int ret;
-  void *arg;
   unw_word_t len;
   uint8_t opcode;
   unw_word_t operand1;
 
-  a = unw_get_accessors_int (c->as);
-  arg = c->as_arg;
+  a = unw_get_accessors_int (as);
 
-  ret = dwarf_read_uleb128(c->as, a, &rbp_addr, &len, arg);
+  ret = dwarf_read_uleb128(as, a, &rbp_addr, &len, arg);
   if (len != 2 || ret < 0)
     return 0;
 
-  ret = dwarf_readu8(c->as, a, &rbp_addr, &opcode, arg);
+  ret = dwarf_readu8(as, a, &rbp_addr, &opcode, arg);
   if (ret < 0 || opcode != DW_OP_breg6)
     return 0;
 
-  ret = read_operand(c->as, a, &rbp_addr,
+  ret = read_operand(as, a, &rbp_addr,
                      OPND1_TYPE(operands[opcode]), &operand1, arg);
 
   if (ret < 0 || operand1 != 0)
     return 0;
 
-  ret = dwarf_read_uleb128(c->as, a, &cfa_addr, &len, arg);
+  ret = dwarf_read_uleb128(as, a, &cfa_addr, &len, arg);
   if (ret < 0 || len != 3)
     return 0;
 
-  ret = dwarf_readu8(c->as, a, &cfa_addr, &opcode, arg);
+  ret = dwarf_readu8(as, a, &cfa_addr, &opcode, arg);
   if (ret < 0 || opcode != DW_OP_breg6)
     return 0;
 
-  ret = read_operand(c->as, a, &cfa_addr,
+  ret = read_operand(as, a, &cfa_addr,
                      OPND1_TYPE(operands[opcode]), &operand1, arg);
   if (ret < 0)
     return 0;
 
-  ret = dwarf_readu8(c->as, a, &cfa_addr, &opcode, arg);
+  ret = dwarf_readu8(as, a, &cfa_addr, &opcode, arg);
   if (ret < 0 || opcode != DW_OP_deref)
     return 0;
 
@@ -236,14 +234,18 @@ dwarf_stack_aligned(struct dwarf_cursor *c, unw_word_t cfa_addr,
   return 1;
 }
 
+/* The expression at *addr is read through expr_as, which is the local address
+   space for .debug_frame. The memory the expression refers to is read through
+   c->as.  */
 HIDDEN int
-dwarf_eval_expr (struct dwarf_cursor *c, unw_word_t stack_val, unw_word_t *addr,
-                 unw_word_t len, unw_word_t *valp, int *is_register)
+dwarf_eval_expr (struct dwarf_cursor *c, unw_addr_space_t expr_as, void *expr_arg,
+                 unw_word_t stack_val, unw_word_t *addr, unw_word_t len,
+                 unw_word_t *valp, int *is_register)
 {
   unw_word_t operand1 = 0, operand2 = 0, tmp1, tmp2 = 0, tmp3, end_addr;
   uint8_t opcode, operands_signature, u8;
   unw_addr_space_t as;
-  unw_accessors_t *a;
+  unw_accessors_t *a, *expr_a;
   void *arg;
   unw_word_t stack[MAX_EXPR_STACK_SIZE];
   unsigned int tos = 0;
@@ -293,6 +295,7 @@ if (stackerror)                                 \
   as = c->as;
   arg = c->as_arg;
   a = unw_get_accessors_int (as);
+  expr_a = unw_get_accessors_int (expr_as);
   end_addr = *addr + len;
   *is_register = 0;
 
@@ -307,21 +310,21 @@ if (stackerror)                                 \
 
   while (*addr < end_addr)
     {
-      if ((ret = dwarf_readu8 (as, a, addr, &opcode, arg)) < 0)
+      if ((ret = dwarf_readu8 (expr_as, expr_a, addr, &opcode, expr_arg)) < 0)
         return ret;
 
       operands_signature = operands[opcode];
 
       if (unlikely (NUM_OPERANDS (operands_signature) > 0))
         {
-          if ((ret = read_operand (as, a, addr,
+          if ((ret = read_operand (expr_as, expr_a, addr,
                                    OPND1_TYPE (operands_signature),
-                                   &operand1, arg)) < 0)
+                                   &operand1, expr_arg)) < 0)
             return ret;
           if (NUM_OPERANDS (operands_signature) > 1)
-            if ((ret = read_operand (as, a, addr,
+            if ((ret = read_operand (expr_as, expr_a, addr,
                                      OPND2_TYPE (operands_signature),
-                                     &operand2, arg)) < 0)
+                                     &operand2, expr_arg)) < 0)
               return ret;
         }
 

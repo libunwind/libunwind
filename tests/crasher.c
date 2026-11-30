@@ -109,6 +109,15 @@ int NOINLINE a(void)
 int NOINLINE b(int x)
 {
   int r;
+#ifdef CRASHER_REALIGN
+  /* Realign the stack with a variable size frame, which gcc describes with
+     DWARF expressions (DW_CFA_def_cfa_expression, DW_CFA_expression).  */
+  char buf[64] __attribute__((aligned (64)));
+  char *p = __builtin_alloca (x + 1);
+
+  buf[0] = p[0] = (char) x;
+  __asm__ __volatile__ ("" : : "r" (buf), "r" (p) : "memory");
+#endif
 
   compiler_barrier();
 

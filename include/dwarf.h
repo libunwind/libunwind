@@ -232,6 +232,10 @@ typedef enum
     DWARF_WHERE_EXPR,           /* register saved */
     DWARF_WHERE_VAL_EXPR,       /* register has computed value */
     DWARF_WHERE_CFA,            /* register is set to the computed cfa value */
+    /* As DWARF_WHERE_EXPR and DWARF_WHERE_VAL_EXPR, but the expression is
+       in local memory even when unwinding remotely (.debug_frame).  */
+    DWARF_WHERE_LOCAL_EXPR,
+    DWARF_WHERE_LOCAL_VAL_EXPR,
   }
 dwarf_where_t;
 
@@ -334,6 +338,21 @@ typedef struct dwarf_cursor
   }
 dwarf_cursor_t;
 
+/* The address space and argument for reading the DWARF expression of a
+   register rule.  */
+static inline unw_addr_space_t
+dwarf_expr_as (struct dwarf_cursor *c, char where, void **argp)
+{
+  if (where == DWARF_WHERE_LOCAL_EXPR || where == DWARF_WHERE_LOCAL_VAL_EXPR)
+    {
+      /* .debug_frame CFI is stored in local address space.  */
+      *argp = NULL;
+      return unw_local_addr_space;
+    }
+  *argp = c->as_arg;
+  return c->as;
+}
+
 #define DWARF_DEFAULT_LOG_UNW_CACHE_SIZE        7
 #define DWARF_DEFAULT_UNW_CACHE_SIZE    (1 << DWARF_DEFAULT_LOG_UNW_CACHE_SIZE)
 
@@ -425,12 +444,13 @@ extern int dwarf_find_unwind_table (struct elf_dyn_info *edi, unw_addr_space_t a
                                     unw_word_t ip);
 extern void dwarf_put_unwind_info (unw_addr_space_t as,
                                    unw_proc_info_t *pi, void *arg);
-extern int dwarf_eval_expr (struct dwarf_cursor *c, unw_word_t stack_val, unw_word_t *addr,
+extern int dwarf_eval_expr (struct dwarf_cursor *c, unw_addr_space_t expr_as,
+                            void *expr_arg, unw_word_t stack_val, unw_word_t *addr,
                             unw_word_t len, unw_word_t *valp,
                             int *is_register);
 extern int
-dwarf_stack_aligned(struct dwarf_cursor *c, unw_word_t cfa_addr,
-                    unw_word_t rbp_addr, unw_word_t *offset);
+dwarf_stack_aligned(unw_addr_space_t as, void *arg, unw_word_t cfa_addr,
+                    unw_word_t rbp_addr, unw_word_t *cfa_offset);
 
 extern int dwarf_extract_proc_info_from_fde (unw_addr_space_t as,
                                              unw_accessors_t *a,

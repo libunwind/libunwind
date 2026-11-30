@@ -48,6 +48,7 @@ EXTRA_DIST = check-namespace.sh.in \
              meson.build \
              perf-startup \
              run-coredump-unwind \
+             run-coredump-unwind-debug-frame \
              run-coredump-unwind-mdi \
              run-debuglink \
              run-ia64-test-dyn1 \
@@ -186,6 +187,12 @@ if BUILD_COREDUMP
 if HAVE_LZMA
  check_SCRIPTS_cdep += run-coredump-unwind-mdi
 endif # HAVE_LZMA
+if CONFIG_DEBUG_FRAME
+if ARCH_X86_64
+ check_SCRIPTS_cdep += run-coredump-unwind-debug-frame
+ noinst_PROGRAMS_cdep += crasher-debug-frame
+endif # ARCH_X86_64
+endif # CONFIG_DEBUG_FRAME
 endif # BUILD_COREDUMP
 endif # OS_LINUX
 
@@ -436,6 +443,10 @@ test_coredump_unwind_LDADD = $(LIBUNWIND_coredump) $(LIBUNWIND)
 # -funwind-tables forces proper .ARM.exidx entries for all functions so the
 # stripped binary can be unwound.
 crasher_CFLAGS = $(AM_CFLAGS) -funwind-tables
+# CFI only in .debug_frame, and a realigned frame with DWARF expressions.
+crasher_debug_frame_SOURCES = crasher.c
+crasher_debug_frame_CFLAGS = $(AM_CFLAGS) -fno-exceptions -fno-asynchronous-unwind-tables \
+			     -fno-unwind-tables -DCRASHER_REALIGN
 endif
 
 Gia64_test_nat_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)

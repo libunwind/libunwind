@@ -147,17 +147,22 @@ run_cfi_program (struct dwarf_cursor *c, dwarf_state_record_t *sr,
 {
   unw_addr_space_t as;
   void *arg;
+  dwarf_where_t where_expr, where_val_expr;
 
   if (c->pi.flags & UNW_PI_FLAG_DEBUG_FRAME)
     {
       /* .debug_frame CFI is stored in local address space.  */
       as = unw_local_addr_space;
       arg = NULL;
+      where_expr = DWARF_WHERE_LOCAL_EXPR;
+      where_val_expr = DWARF_WHERE_LOCAL_VAL_EXPR;
     }
   else
     {
       as = c->as;
       arg = c->as_arg;
+      where_expr = DWARF_WHERE_EXPR;
+      where_val_expr = DWARF_WHERE_VAL_EXPR;
     }
   unw_accessors_t *a = unw_get_accessors_int (as);
   int ret = 0;
@@ -373,7 +378,7 @@ run_cfi_program (struct dwarf_cursor *c, dwarf_state_record_t *sr,
 
         case DW_CFA_def_cfa_expression:
           /* Save the address of the DW_FORM_block for later evaluation. */
-          set_reg (sr, DWARF_CFA_REG_COLUMN, DWARF_WHERE_EXPR, *addr);
+          set_reg (sr, DWARF_CFA_REG_COLUMN, where_expr, *addr);
 
           if ((ret = dwarf_read_uleb128 (as, a, addr, &len, arg)) < 0)
             break;
@@ -388,7 +393,7 @@ run_cfi_program (struct dwarf_cursor *c, dwarf_state_record_t *sr,
             break;
 
           /* Save the address of the DW_FORM_block for later evaluation. */
-          set_savedreg (sr, regnum, DWARF_WHERE_EXPR, *addr);
+          set_savedreg (sr, regnum, where_expr, *addr);
 
           if ((ret = dwarf_read_uleb128 (as, a, addr, &len, arg)) < 0)
             break;
@@ -403,7 +408,7 @@ run_cfi_program (struct dwarf_cursor *c, dwarf_state_record_t *sr,
             break;
 
           /* Save the address of the DW_FORM_block for later evaluation. */
-          set_savedreg (sr, regnum, DWARF_WHERE_VAL_EXPR, *addr);
+          set_savedreg (sr, regnum, where_val_expr, *addr);
 
           if ((ret = dwarf_read_uleb128 (as, a, addr, &len, arg)) < 0)
             break;
@@ -807,19 +812,22 @@ create_state_record_for (struct dwarf_cursor *c, dwarf_state_record_t *sr,
 }
 
 static inline int
-eval_location_expr (struct dwarf_cursor *c, unw_word_t stack_val, unw_addr_space_t as,
-                    unw_accessors_t *a, unw_word_t addr,
-                    dwarf_loc_t *locp, void *arg)
+eval_location_expr (struct dwarf_cursor *c, unw_word_t stack_val, char where,
+                    unw_word_t addr, dwarf_loc_t *locp)
 {
   int ret, is_register;
   unw_word_t len, val;
+  void *arg;
+  unw_addr_space_t as = dwarf_expr_as (c, where, &arg);
+  unw_accessors_t *a = unw_get_accessors_int (as);
 
   /* read the length of the expression: */
   if ((ret = dwarf_read_uleb128 (as, a, &addr, &len, arg)) < 0)
     return ret;
 
   /* evaluate the expression: */
-  if ((ret = dwarf_eval_expr (c, stack_val, &addr, len, &val, &is_register)) < 0)
+  if ((ret = dwarf_eval_expr (c, as, arg, stack_val, &addr, len, &val,
+                              &is_register)) < 0)
     return ret;
 
   if (is_register)
@@ -856,11 +864,8 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_reg_state *rs)
   unw_regnum_t regnum;
   unw_word_t addr, cfa, ip;
   unw_word_t prev_ip, prev_cfa;
-  unw_addr_space_t as;
   dwarf_loc_t cfa_loc;
-  unw_accessors_t *a;
   int i, ret;
-  void *arg;
 
   /* In the case that we have incorrect CFI, the return address column may be
    * outside the valid range of data and will read invalid data.  Protect
@@ -873,10 +878,6 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_reg_state *rs)
 
   prev_ip = c->ip;
   prev_cfa = c->cfa;
-
-  as = c->as;
-  arg = c->as_arg;
-  a = unw_get_accessors_int (as);
 
   /* Evaluate the CFA first, because it may be referred to by other
      expressions.  */
@@ -904,13 +905,15 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_reg_state *rs)
     {
       /* CFA is equal to EXPR: */
 
-      assert (rs->reg.where[DWARF_CFA_REG_COLUMN] == DWARF_WHERE_EXPR);
+      assert (rs->reg.where[DWARF_CFA_REG_COLUMN] == DWARF_WHERE_EXPR
+              || rs->reg.where[DWARF_CFA_REG_COLUMN] == DWARF_WHERE_LOCAL_EXPR);
 
       addr = rs->reg.val[DWARF_CFA_REG_COLUMN];
       /* The dwarf standard doesn't specify an initial value to be pushed on */
       /* the stack before DW_CFA_def_cfa_expression evaluation. We push on a */
       /* dummy value (0) to keep the eval_location_expr function consistent. */
-      if ((ret = eval_location_expr (c, 0, as, a, addr, &cfa_loc, arg)) < 0)
+      if ((ret = eval_location_expr (c, 0, rs->reg.where[DWARF_CFA_REG_COLUMN],
+                                     addr, &cfa_loc)) < 0)
         return ret;
       /* the returned location better be a memory location... */
       if (DWARF_IS_REG_LOC (cfa_loc))
@@ -953,18 +956,22 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_reg_state *rs)
           break;
 
         case DWARF_WHERE_EXPR:
+        case DWARF_WHERE_LOCAL_EXPR:
           addr = rs->reg.val[i];
           /* The dwarf standard requires the current CFA to be pushed on the */
           /* stack before DW_CFA_expression evaluation. */
-          if ((ret = eval_location_expr (c, cfa, as, a, addr, new_loc + i, arg)) < 0)
+          if ((ret = eval_location_expr (c, cfa, rs->reg.where[i], addr,
+                                         new_loc + i)) < 0)
             return ret;
           break;
 
         case DWARF_WHERE_VAL_EXPR:
+        case DWARF_WHERE_LOCAL_VAL_EXPR:
           addr = rs->reg.val[i];
           /* The dwarf standard requires the current CFA to be pushed on the */
           /* stack before DW_CFA_val_expression evaluation. */
-          if ((ret = eval_location_expr (c, cfa, as, a, addr, new_loc + i, arg)) < 0)
+          if ((ret = eval_location_expr (c, cfa, rs->reg.where[i], addr,
+                                         new_loc + i)) < 0)
             return ret;
           new_loc[i] = DWARF_VAL_LOC (c, DWARF_GET_LOC (new_loc[i]));
           break;
