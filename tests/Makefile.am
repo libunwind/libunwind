@@ -117,6 +117,7 @@ endif
 			Gtest-trace Ltest-trace				 \
 			Gtest-get_proc_name \
 			test-async-sig test-flush-cache test-init-remote \
+			test-dwarf-leb128 \
 			test-iterate-phdr-reentry			 \
 			test-iterate-phdr-cache-null			 \
 			test-mem test-reg-state Ltest-varargs		 \
@@ -399,6 +400,7 @@ x64_test_rbp_fallback_LDADD = $(LIBUNWIND_local)
 Gtest_dyn1_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_exc_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_get_proc_name_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+test_dwarf_leb128_LDADD = $(LIBUNWIND_local)
 test_elf32_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf64_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf32_find_section_LDADD = $(LIBUNWIND_internal)
