@@ -228,9 +228,10 @@ x86_64_sigreturn (unw_cursor_t *cursor)
   struct cursor *c = (struct cursor *) cursor;
   struct sigcontext *sc = (struct sigcontext *) c->sigcontext_addr;
   mcontext_t *sc_mcontext = &((ucontext_t*)sc)->uc_mcontext;
-  /* Copy in saved uc - all preserved regs are at the start of sigcontext */
-  memcpy(sc_mcontext, &dwarf_get_uc(&c->dwarf)->uc_mcontext,
-         DWARF_NUM_PRESERVED_REGS * sizeof(unw_word_t));
+  /* Resume with the saved general registers and preserve the signal frame's
+     other state. */
+  memcpy (sc_mcontext->gregs, dwarf_get_uc (&c->dwarf)->uc_mcontext.gregs,
+          (REG_RIP + 1) * sizeof (sc_mcontext->gregs[0]));
 
   Debug (8, "resuming at ip=%llx via sigreturn(%p)\n",
              (unsigned long long) c->dwarf.ip, sc);
