@@ -20,6 +20,7 @@
  */
 
 #include <errno.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -162,6 +163,37 @@ check_empty_filename_buffer(unw_addr_space_t as, unw_cursor_t *c,
                       ret, expected);
 }
 
+#if defined(UNW_TARGET_X86_64) && defined(__linux__)
+/* crasher faults with 0x0808080808080808 in r8, 0x0909090909090909 in r9,
+ * 0x1010101010101010 in r10 and so on up to r15. */
+static void
+check_x86_64_registers(unw_cursor_t *c)
+{
+  static const unw_regnum_t regs[] = {
+    UNW_X86_64_R8, UNW_X86_64_R9, UNW_X86_64_R10, UNW_X86_64_R11,
+    UNW_X86_64_R12, UNW_X86_64_R13, UNW_X86_64_R14, UNW_X86_64_R15,
+  };
+  static const uint64_t expected[] = {
+    UINT64_C(0x0808080808080808), UINT64_C(0x0909090909090909),
+    UINT64_C(0x1010101010101010), UINT64_C(0x1111111111111111),
+    UINT64_C(0x1212121212121212), UINT64_C(0x1313131313131313),
+    UINT64_C(0x1414141414141414), UINT64_C(0x1515151515151515),
+  };
+  unsigned i;
+
+  for (i = 0; i < sizeof(regs) / sizeof(regs[0]); i++)
+    {
+      unw_word_t val = 0;
+      int ret = unw_get_reg(c, regs[i], &val);
+
+      if (ret < 0 || val != expected[i])
+        error_msg_and_die("FAILURE: r%u is 0x%" PRIx64 " (ret=%d), "
+                          "expected 0x%" PRIx64,
+                          i + 8, (uint64_t) val, ret, expected[i]);
+    }
+}
+#endif
+
 int
 main(int argc UNUSED, char **argv)
 {
@@ -226,6 +258,10 @@ main(int argc UNUSED, char **argv)
 
   if (testcase)
     check_empty_filename_buffer(as, &c, ui);
+#if defined(UNW_TARGET_X86_64) && defined(__linux__)
+  if (testcase)
+    check_x86_64_registers(&c);
+#endif
 
   for (;;)
     {
