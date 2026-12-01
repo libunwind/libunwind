@@ -133,6 +133,35 @@ void error_msg_and_die(const char *s, ...)
 /* End of utility logging functions */
 
 
+/* A zero-capacity filename buffer must not be written, not even with a
+ * terminator.  The byte in front of the passed buffer catches a write at
+ * index -1. */
+static void
+check_empty_filename_buffer(unw_addr_space_t as, unw_cursor_t *c,
+                            struct UCD_info *ui)
+{
+  char buf[2] = { 'x', 'y' };
+  char filename[PATH_MAX];
+  unw_word_t ip, off;
+  int ret, expected;
+
+  if (unw_get_reg(c, UNW_REG_IP, &ip) < 0)
+    error_msg_and_die("unw_get_reg(UNW_REG_IP) failed");
+  ret = _UCD_get_elf_filename(as, ip, filename, sizeof(filename), &off, ui);
+  if (ret != 0 && ret != -UNW_ENOINFO && ret != -UNW_ENOMEM)
+    error_msg_and_die("FAILURE: filename lookup returned %d", ret);
+  /* A known filename must report truncation for a zero-capacity buffer. */
+  expected = ret == -UNW_ENOINFO ? -UNW_ENOINFO : -UNW_ENOMEM;
+
+  ret = _UCD_get_elf_filename(as, ip, buf + 1, 0, &off, ui);
+  if (buf[0] != 'x' || buf[1] != 'y')
+    error_msg_and_die("FAILURE: _UCD_get_elf_filename() wrote to an empty "
+                      "buffer");
+  if (ret != expected)
+    error_msg_and_die("FAILURE: empty-buffer lookup returned %d, expected %d",
+                      ret, expected);
+}
+
 int
 main(int argc UNUSED, char **argv)
 {
@@ -194,6 +223,9 @@ main(int argc UNUSED, char **argv)
         }
       argv++;
     }
+
+  if (testcase)
+    check_empty_filename_buffer(as, &c, ui);
 
   for (;;)
     {
