@@ -102,6 +102,21 @@ int c(int x);
 
 int NOINLINE a(void)
 {
+#if defined(__x86_64__) && defined(__linux__)
+  /* Fault with distinct values in r8-r15 so the core reader can check that
+   * each register comes from its own slot (see test-coredump-unwind.c). */
+  __asm__ __volatile__ (
+      "movabs $0x0808080808080808, %%r8\n\t"
+      "movabs $0x0909090909090909, %%r9\n\t"
+      "movabs $0x1010101010101010, %%r10\n\t"
+      "movabs $0x1111111111111111, %%r11\n\t"
+      "movabs $0x1212121212121212, %%r12\n\t"
+      "movabs $0x1313131313131313, %%r13\n\t"
+      "movabs $0x1414141414141414, %%r14\n\t"
+      "movabs $0x1515151515151515, %%r15\n\t"
+      "movl $1, 32\n\t"
+      ::: "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "memory");
+#endif
   *(volatile int *)32 = 1;
   return 1;
 }
