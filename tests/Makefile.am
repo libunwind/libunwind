@@ -157,6 +157,10 @@ if BUILD_SETJMP
  check_PROGRAMS_cdep += test-setjmp
 endif
 
+if USE_DWARF
+ check_PROGRAMS_cdep += test-dwarf-encoded-pointer
+endif
+
 if USE_ELF32
  check_PROGRAMS_cdep += test-elf32-gnu-hash test-elf32-find-section
  check_PROGRAMS_cdep += test-elf32-dynamic-symtab
