@@ -50,8 +50,11 @@ elf_w (CD_get_elf_filename) (struct UCD_info *ui, unw_addr_space_t as UNUSED, un
 
   if (buf)
     {
-      strncpy(buf, ucd_file->filename, buf_len);
-      buf[buf_len - 1] = '\0';
+      if (buf_len > 0)
+        {
+          strncpy (buf, ucd_file->filename, buf_len);
+          buf[buf_len - 1] = '\0';
+        }
       if (strlen(ucd_file->filename) >= buf_len)
         ret = -UNW_ENOMEM;
     }
