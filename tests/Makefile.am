@@ -96,6 +96,7 @@ endif
 			Gtest-sig-context Ltest-sig-context		 \
 			Gtest-trace Ltest-trace				 \
 			test-async-sig test-flush-cache test-init-remote \
+			test-dwarf-leb128 \
 			test-mem test-reg-state Ltest-varargs		 \
 			Ltest-nomalloc Ltest-nocalloc Lrs-race
  noinst_PROGRAMS_cdep += forker Gperf-simple Lperf-simple \
@@ -333,6 +334,7 @@ x64_unwind_badjmp_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_dyn1_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_exc_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_get_proc_name_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+test_dwarf_leb128_LDADD = $(LIBUNWIND_local)
 test_elf32_find_section_LDADD = $(LIBUNWIND_internal)
 test_elf64_find_section_LDADD = $(LIBUNWIND_internal)
 Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
