@@ -250,6 +250,18 @@ if not unw_remote_only
         )
     endif
 
+    if target_machine.cpu_family() != 'ia64'
+        _exe = executable(
+            'test-dwarf-encoded-pointer',
+            'test-dwarf-encoded-pointer.c',
+            link_with: libunwind_internal_local_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+    endif
+
     # x86_64 and s390x only validate memory addresses while unwinding when
     # conservative checks are enabled, so the test can only pass there in that
     # configuration.  Every other arch validates unconditionally.

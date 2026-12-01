@@ -402,7 +402,7 @@ dwarf_read_encoded_pointer_inlined (unw_addr_space_t as, unw_accessors_t *a,
       break;
 
     case DW_EH_PE_sleb128:
-      if ((ret = dwarf_read_uleb128 (as, a, addr, &val, arg)) < 0)
+      if ((ret = dwarf_read_sleb128 (as, a, addr, &val, arg)) < 0)
         return ret;
       break;
 
