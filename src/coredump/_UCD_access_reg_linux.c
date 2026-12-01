@@ -170,6 +170,9 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
 #else
 #if defined(UNW_TARGET_MIPS)
 
+  if (regnum > UNW_MIPS_R31 && regnum != UNW_MIPS_PC)
+    goto badreg;
+
 /* glibc and musl use different names */
 #ifdef __GLIBC__
 #define EF_REG(x) EF_REG ## x
@@ -206,6 +209,14 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
       [UNW_MIPS_R23] = EF_REG(23),
       [UNW_MIPS_R24] = EF_REG(24),
       [UNW_MIPS_R25] = EF_REG(25),
+      /* The kernel does not save k0/k1 in core notes; it stores zeros in
+         their slots.  See mips_dump_regs32() and mips_dump_regs64() in
+         arch/mips/kernel/process.c, and
+         https://github.com/torvalds/linux/commit/c23b3d1a53119849dc3c23c417124deb067aa33d
+         glibc has no EF_REG26 or EF_REG27, but the slots follow EF_REG0
+         in order.  */
+      [UNW_MIPS_R26] = EF_REG(0) + 26,
+      [UNW_MIPS_R27] = EF_REG(0) + 27,
       [UNW_MIPS_R28] = EF_REG(28),
       [UNW_MIPS_R29] = EF_REG(29),
       [UNW_MIPS_R30] = EF_REG(30),
