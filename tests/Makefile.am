@@ -157,6 +157,10 @@ if BUILD_SETJMP
  check_PROGRAMS_cdep += test-setjmp
 endif
 
+if USE_DWARF
+ check_PROGRAMS_cdep += test-dwarf-encoded-pointer
+endif
+
 if USE_ELF32
  check_PROGRAMS_cdep += test-elf32-gnu-hash test-elf32-find-section
 endif
@@ -406,6 +410,7 @@ test_elf32_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf64_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf32_find_section_LDADD = $(LIBUNWIND_internal)
 test_elf64_find_section_LDADD = $(LIBUNWIND_internal)
+test_dwarf_encoded_pointer_LDADD = $(LIBUNWIND_internal)
 Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_rt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
