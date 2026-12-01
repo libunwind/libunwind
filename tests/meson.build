@@ -232,6 +232,16 @@ if not unw_remote_only
     test(_exe.name(), _exe, env: _env)
 
     _exe = executable(
+        'test-dwarf-leb128',
+        'test-dwarf-leb128.c',
+        include_directories: _inc,
+        link_with: libunwind_internal_local_lib,
+        dependencies: [libc_deps],
+        override_options: _opts,
+    )
+    test(_exe.name(), _exe, env: _env)
+
+    _exe = executable(
         'test-debuglink',
         'test-debuglink.c',
         link_with: libunwind_lib,
