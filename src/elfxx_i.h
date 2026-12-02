@@ -27,8 +27,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #ifndef elfxx_i_h
 #define elfxx_i_h
 
+/* Compute the number of dynamic symbols from the SYSV hash table HASH or,
+   failing that, the GNU hash table GNU_HASH.  HASH_SIZE and GNU_HASH_SIZE
+   are the bytes available at each table.  The tables come from the file,
+   so neither the header fields nor the chain walk may read past them.  */
 static inline int
-elf_w (dynamic_symtab_count) (Elf_W (Word) *hash, uint32_t *gnu_hash,
+elf_w (dynamic_symtab_count) (const Elf_W (Word) *hash, size_t hash_size,
+                              const uint32_t *gnu_hash, size_t gnu_hash_size,
                               Elf_W (Word) *sym_num)
 {
 
@@ -39,17 +44,35 @@ elf_w (dynamic_symtab_count) (Elf_W (Word) *hash, uint32_t *gnu_hash,
      hash, it directly encodes the symbol count. */
   if (hash)
     {
+      if (hash_size < 2 * sizeof (*hash))
+	return -UNW_ENOINFO;
       *sym_num = hash[1];
     }
   else
     {
-      uint32_t nbuckets   = gnu_hash[0];
-      uint32_t symoffset  = gnu_hash[1];
-      uint32_t bloom_size = gnu_hash[2];
-      Elf_W (Addr) *bloom = (Elf_W (Addr) *) &gnu_hash[4];
-      uint32_t *buckets   = (uint32_t *) (bloom + bloom_size);
+      const size_t bloom_word_size = sizeof (Elf_W (Addr)) / sizeof (uint32_t);
+      size_t words = gnu_hash_size / sizeof (uint32_t);
+      uint32_t nbuckets, symoffset, bloom_size;
+      const uint32_t *buckets;
       uint32_t i;
       Elf_W (Word) count;
+
+      if (words < 4)
+	return -UNW_ENOINFO;
+      nbuckets   = gnu_hash[0];
+      symoffset  = gnu_hash[1];
+      bloom_size = gnu_hash[2];
+      words -= 4;
+
+      /* The bloom filter and the buckets must fit in the table; what is
+	 left after them holds the chains. */
+      if (bloom_size > words / bloom_word_size)
+	return -UNW_ENOINFO;
+      words -= bloom_size * bloom_word_size;
+      if (nbuckets > words)
+	return -UNW_ENOINFO;
+      buckets = gnu_hash + 4 + bloom_size * bloom_word_size;
+      words -= nbuckets;
 
       for (i = 0, count = 0; i < nbuckets; ++i)
 	if (buckets[i] != 0)
@@ -61,14 +84,18 @@ elf_w (dynamic_symtab_count) (Elf_W (Word) *hash, uint32_t *gnu_hash,
 
       if (count)
 	{
-	  uint32_t *hashval;
+	  const uint32_t *hashval, *chain_end = buckets + nbuckets + words;
 
-	  if (count < symoffset)
+	  if (count < symoffset || count - symoffset >= words)
 	    return -UNW_ENOINFO;
 
 	  hashval = buckets + nbuckets + (count - symoffset);
 	  do
-	    ++count;
+	    {
+	      ++count;
+	      if (hashval >= chain_end)
+		return -UNW_ENOINFO;
+	    }
 	  while (!(*hashval++ & 1));
 	}
 
