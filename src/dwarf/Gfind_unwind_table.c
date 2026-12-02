@@ -65,7 +65,9 @@ dwarf_find_unwind_table (struct elf_dyn_info *edi,
     return -UNW_ENOINFO;
 
   ehdr = edi->ei.image;
-  phdr = (Elf_W(Phdr) *) ((char *) edi->ei.image + ehdr->e_phoff);
+  phdr = elf_w (program_header_table) (&edi->ei);
+  if (!phdr)
+    return -UNW_ENOINFO;
 
   for (i = 0; i < ehdr->e_phnum; ++i)
     {
@@ -123,14 +125,17 @@ dwarf_find_unwind_table (struct elf_dyn_info *edi,
 
   if (peh_hdr)
     {
-      Elf_W(Dyn) *dyn = (Elf_W(Dyn) *)elf_w (get_program_segment) (&edi->ei, pdyn, NULL);
+      const uint8_t *dyn_end;
+      Elf_W(Dyn) *dyn = (Elf_W(Dyn) *)elf_w (get_program_segment) (&edi->ei, pdyn, &dyn_end);
       if (dyn)
         {
           /* For dynamically linked executables and shared libraries,
              DT_PLTGOT is the value that data-relative addresses are
-             relative to for that object.  We call this the "gp".  */
+             relative to for that object.  We call this the "gp".  The
+             section comes from the file, so stop at the segment end.  */
 
-          for (; dyn->d_tag != DT_NULL; ++dyn)
+          for (; (size_t) (dyn_end - (const uint8_t *) dyn) >= sizeof (*dyn)
+                 && dyn->d_tag != DT_NULL; ++dyn)
             if (dyn->d_tag == DT_PLTGOT)
               {
                 /* Assume that _DYNAMIC is writable and GLIBC has
