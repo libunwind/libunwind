@@ -259,6 +259,16 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'Ltest-mem-validate-fd-leak',
+            'Ltest-mem-validate-fd-leak.c',
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps, threads_dep],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     endif
 
     _exe = executable(
