@@ -101,13 +101,15 @@ endif
  noinst_PROGRAMS_cdep += forker Gperf-simple Lperf-simple \
 			Gperf-trace Lperf-trace
 
-# only enable Ltest-mem-validate on archs without conservative checks
-if !CONSERVATIVE_CHECKS
- check_PROGRAMS_cdep += Ltest-mem-validate
+# x86_64 and s390x only validate memory addresses while unwinding when
+# conservative checks are enabled, so the test can only pass there in that
+# configuration.  Every other arch validates unconditionally.
+if CONSERVATIVE_CHECKS
+ check_PROGRAMS_cdep += Ltest-mem-validate Ltest-mem-validate-fd-leak
 else #CONSERVATIVE_CHECKS
 if !ARCH_X86_64
 if !ARCH_S390X
- check_PROGRAMS_cdep += Ltest-mem-validate
+ check_PROGRAMS_cdep += Ltest-mem-validate Ltest-mem-validate-fd-leak
 endif
 endif
 endif
@@ -356,6 +358,7 @@ Lperf_simple_LDADD = $(LIBUNWIND_local)
 Ltest_trace_LDADD = $(LIBUNWIND_local)
 Lperf_trace_LDADD = $(LIBUNWIND_local)
 Ltest_mem_validate_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
+Ltest_mem_validate_fd_leak_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
 
 test_setjmp_LDADD = $(LIBUNWIND_setjmp)
 ia64_test_setjmp_LDADD = $(LIBUNWIND_setjmp)
