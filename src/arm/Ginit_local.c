@@ -110,6 +110,7 @@ unw_init_local_signal (unw_cursor_t *cursor, unw_context_t *uc)
   c->sigcontext_pc = 0;
 
   c->dwarf.args_size = 0;
+  c->dwarf.eh_valid_mask = 0;
   c->dwarf.stash_frames = 0;
   c->dwarf.use_prev_instr = 0;
   c->dwarf.pi_valid = 0;
