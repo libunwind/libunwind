@@ -35,108 +35,50 @@ unw_address_is_valid(UNUSED unw_word_t addr, UNUSED size_t len)
 
 #else /* !UNW_REMOTE_ONLY */
 
-/* Each thread manages its own pipe so concurrent callers (including signal
- * handlers) never race on closing or reopening another thread's fds. */
-static thread_local int _mem_validate_pipe[2] = {-1, -1};
-
+/* Each check uses a private pipe, closed before returning: no descriptors leak
+ * or are shared between threads, the reader cannot disappear (no SIGPIPE), and
+ * reused application descriptors are never written.  pipe2(), write() and
+ * close() are async-signal-safe and avoid socket syscalls that seccomp may block. */
+static int
+_open_pipe (int fds[2])
+{
 #ifdef HAVE_PIPE2
-static int
-_do_pipe2 (int pipefd[2])
-{
-  return pipe2 (pipefd, O_CLOEXEC | O_NONBLOCK);
-}
+  return pipe2 (fds, O_CLOEXEC);
 #else
-static void
-_set_pipe_flags (int fd)
-{
-  int fd_flags = fcntl (fd, F_GETFD, 0);
-  int status_flags = fcntl (fd, F_GETFL, 0);
-
-  fd_flags |= FD_CLOEXEC;
-  fcntl (fd, F_SETFD, fd_flags);
-
-  status_flags |= O_NONBLOCK;
-  fcntl (fd, F_SETFL, status_flags);
-}
-
-static int
-_do_pipe2 (int pipefd[2])
-{
-  if (pipe (pipefd) < 0)
-    {
-      return -1;
-    }
-  _set_pipe_flags(pipefd[0]);
-  _set_pipe_flags(pipefd[1]);
+  if (pipe (fds) < 0)
+    return -1;
+  /* Racy against a concurrent fork+exec, which may briefly inherit them. */
+  fcntl (fds[0], F_SETFD, FD_CLOEXEC);
+  fcntl (fds[1], F_SETFD, FD_CLOEXEC);
   return 0;
-}
 #endif
-
-
-static int
-_open_pipe (void)
-{
-  if (_mem_validate_pipe[0] != -1)
-    close (_mem_validate_pipe[0]);
-  if (_mem_validate_pipe[1] != -1)
-    close (_mem_validate_pipe[1]);
-
-  return _do_pipe2 (_mem_validate_pipe);
 }
 
 
-/**
- * Test is a memory address is valid by trying to write from it
- * @param[in]  addr The address to validate
- *
- * @returns true if the memory address is valid (readable), false otherwise.
- *
- * This check works by using the address as a (one-byte) buffer in a
- * write-to-pipe operation.  The write will fail if the memory is not in the
- * process's address space and marked as readable. The read will force the page
- * to be swapped in if it's not already there.
- */
+/* Return whether addr is readable by writing one byte from it into a pipe;
+   the write fails with EFAULT if it is not.  */
 static bool
 _write_validate (unw_word_t addr)
 {
-  int ret = -1;
-  ssize_t bytes = 0;
+  int fds[2];
+  long ret;
 
-  if (unlikely (_mem_validate_pipe[0] == -1))
-    {
-      if (_open_pipe () != 0)
-        {
-          return false;
-        }
-    }
-
-  do
-    {
-      char buf;
-      bytes = read (_mem_validate_pipe[0], &buf, 1);
-    }
-  while ( errno == EINTR );
-
-  if (!(bytes > 0 || errno == EAGAIN || errno == EWOULDBLOCK))
-    {
-      // re-open closed pipe
-      if (_open_pipe () != 0)
-        {
-          return false;
-        }
-    }
+  if (_open_pipe (fds) != 0)
+    return false;
 
   do
     {
 #ifdef HAVE_SYS_SYSCALL_H
-      /* use syscall insteadof write() so that ASAN does not complain */
-      ret = syscall (SYS_write, _mem_validate_pipe[1], addr, 1);
+      /* Raw syscall: ASAN would flag the deliberately probed address. */
+      ret = syscall (SYS_write, fds[1], addr, 1);
 #else
-      ret = write (_mem_validate_pipe[1], (void *)addr, 1);
+      ret = write (fds[1], (void *)addr, 1);
 #endif
     }
-  while ( errno == EINTR );
+  while (ret < 0 && errno == EINTR);
 
+  close (fds[0]);
+  close (fds[1]);
   return ret > 0;
 }
 
