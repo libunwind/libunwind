@@ -407,16 +407,16 @@ elf_w (lookup_ip_range)(unw_addr_space_t as,
 }
 
 /* Sentinel for callers that do not know the file offset of the mapping.  */
-#define ELF_NO_MAPOFF (~0UL)
+#define UNW_ELF_NO_MAPOFF (~0UL)
 
 /* Compute the load offset (the difference between run-time addresses and the
-   addresses in the ELF image) of the object mapped at SEGBASE.
+   addresses in the ELF image) of the object mapped at `segbase`.
 
-   SEGBASE is the start address of the mapping that contains IP and MAPOFF is
-   the file offset of that mapping.  An object may have more than one
+   `segbase` is the start address of the mapping that contains `ip` and `mapoff`
+   is the file offset of that mapping.  An object may have more than one
    executable PT_LOAD segment (e.g. binaries post-processed by llvm-bolt, which
-   appends a second text segment), so SEGBASE must be paired with the program
-   header of the segment IP actually belongs to, not simply with the first
+   appends a second text segment), so `segbase` must be paired with the program
+   header of the segment `ip` actually belongs to, not simply with the first
    executable one.  */
 static Elf_W (Addr)
 elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase,
@@ -435,14 +435,13 @@ elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase,
   ehdr = ei->image;
   phdr = (Elf_W (Phdr) *) ((char *) ei->image + ehdr->e_phoff);
 
-  /* Prefer the executable segment whose file range contains the file offset of
-     IP.  Use the exact offset of IP rather than the page-aligned MAPOFF, since
-     two segments may share a file page while being mapped at different
-     addresses, but never share file bytes.  A mapping at file offset MAPOFF
-     of a segment is placed at load_offset + p_vaddr + (MAPOFF - p_offset),
-     which also holds when the mapping does not start at the beginning of the
-     segment.  */
-  if (mapoff != ELF_NO_MAPOFF && ip >= segbase)
+  // Prefer the executable segment whose file range contains the file offset of
+  // `ip`. Use the exact offset of `ip` rather than the page-aligned `mapoff`,
+  // since two segments may share a file page while being mapped at different
+  // addresses, but never share file bytes. A mapping at file offset `mapoff` of
+  // a segment is placed at load_offset + p_vaddr + (mapoff - p_offset), which
+  // also holds when the mapping does not start at the beginning of the segment.
+  if (mapoff != UNW_ELF_NO_MAPOFF && ip >= segbase)
     {
       unsigned long ip_file_off = mapoff + (ip - segbase);
 
@@ -453,8 +452,7 @@ elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase,
           return segbase - mapoff - (phdr[i].p_vaddr - phdr[i].p_offset);
     }
 
-  /* Otherwise assume the mapping is the start of the first executable
-     segment.  */
+  // Otherwise assume the mapping is the start of the first executable segment.
   for (i = 0; i < ehdr->e_phnum; ++i)
     if (phdr[i].p_type == PT_LOAD && phdr[i].p_flags & PF_X)
       {
@@ -661,7 +659,7 @@ elf_w (get_proc_name_in_image) (unw_addr_space_t as, struct elf_image *ei,
                        unw_word_t ip,
                        char *buf, size_t buf_len, unw_word_t *offp)
 {
-  Elf_W (Addr) load_offset = elf_w (get_load_offset) (ei, segbase, ELF_NO_MAPOFF, ip);
+  Elf_W (Addr) load_offset = elf_w (get_load_offset) (ei, segbase, UNW_ELF_NO_MAPOFF, ip);
 
   return elf_w (lookup_proc_name) (as, ei, load_offset, ip, buf, buf_len, offp);
 }
@@ -735,7 +733,7 @@ elf_w (get_proc_ip_range_in_image) (unw_addr_space_t as, struct elf_image *ei,
                        unw_word_t ip,
                        unw_word_t *start, unw_word_t *end)
 {
-  Elf_W (Addr) load_offset = elf_w (get_load_offset) (ei, segbase, ELF_NO_MAPOFF, ip);
+  Elf_W (Addr) load_offset = elf_w (get_load_offset) (ei, segbase, UNW_ELF_NO_MAPOFF, ip);
 
   return elf_w (lookup_proc_ip_range) (as, ei, load_offset, ip, start, end);
 }
