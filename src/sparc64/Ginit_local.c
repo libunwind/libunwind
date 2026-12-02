@@ -139,6 +139,7 @@ unw_init_local2 (unw_cursor_t *cursor, unw_context_t *uc, int flag)
   c->sigcontext_format = SPARC64_SCF_NONE;
   c->sigcontext_addr = 0;
   c->dwarf.args_size = 0;
+  c->dwarf.eh_valid_mask = 0;
   c->dwarf.stash_frames = 0;
   c->dwarf.use_prev_instr = 0;
   c->dwarf.pi_valid = 0;
