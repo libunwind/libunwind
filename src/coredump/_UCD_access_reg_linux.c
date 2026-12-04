@@ -52,7 +52,8 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
     goto badreg;
 
 #if defined(UNW_TARGET_AARCH64)
-  if (regnum >= UNW_AARCH64_FPCR)
+  /* pr_reg holds X0-X30, SP, PC and PSTATE only.  */
+  if (regnum > UNW_AARCH64_PSTATE)
     goto badreg;
 #elif defined(UNW_TARGET_ARM)
   if (regnum >= 16)
