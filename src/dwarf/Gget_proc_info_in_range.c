@@ -23,11 +23,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include "dwarf-eh.h"
 #include "dwarf_i.h"
 
+#include "Gfind_proc_info_i.h"
+
 int
 unw_get_proc_info_in_range (unw_word_t        start_ip,
 							unw_word_t        end_ip,
                             unw_word_t        eh_frame_table,
-                            unw_word_t        eh_frame_table_len UNUSED,
+                            unw_word_t        eh_frame_table_len,
                             unw_word_t        exidx_frame_table UNUSED,
                             unw_word_t        exidx_frame_table_len UNUSED,
                             unw_addr_space_t  as,
@@ -99,12 +101,21 @@ unw_get_proc_info_in_range (unw_word_t        start_ip,
 
         {
             int is_sdata8 = (exhdr.table_enc == (DW_EH_PE_datarel | DW_EH_PE_sdata8));
-            size_t entry_size = is_sdata8 ? 16 : 8;
+            size_t entry_size = is_sdata8 ? sizeof (struct table_entry64)
+                                          : sizeof (struct table_entry);
+            /* The table sits between the header and the end of the region the
+               caller described, so eh_frame_table_len is what bounds
+               fde_count. */
+            unw_word_t header_size = addr - eh_frame_table;
+            size_t avail = eh_frame_table_len > header_size
+                           ? (size_t) (eh_frame_table_len - header_size) : 0;
 
             di.format = is_sdata8 ? UNW_INFO_FORMAT_REMOTE_TABLE_64
                                   : UNW_INFO_FORMAT_REMOTE_TABLE;
             di.u.rti.table_data = addr;
-            di.u.rti.table_len = (fde_count * entry_size) / sizeof (unw_word_t);
+            di.u.rti.table_len = eh_frame_hdr_table_size (fde_count, entry_size,
+                                                          avail)
+                                 / sizeof (unw_word_t);
             di.u.rti.segbase = eh_frame_table;
         }
     }

@@ -70,6 +70,15 @@ if host_machine.system() != 'windows'
     )
     test(_exe.name(), _exe, env: _env)
 
+    _exe = executable(
+        'test-eh-frame-hdr-fde-count',
+        'test-eh-frame-hdr-fde-count.c',
+        include_directories: _inc,
+        dependencies: [libc_deps],
+        override_options: _opts,
+    )
+    test(_exe.name(), _exe, env: _env)
+
     # lzma_dep/zlib_dep are occasionally resolved to a shared object with no
     # matching static archive (e.g. Ubuntu's liblzma-dev/zlib1g-dev), which
     # -static can't link against. Probe for that instead of assuming it works.
