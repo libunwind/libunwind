@@ -224,6 +224,11 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
       [UNW_MIPS_PC]  = EF_CP0_EPC,
     };
 #elif defined(UNW_TARGET_S390X)
+  /* Floating-point registers UNW_S390X_F0..F15 sit between R15 and IP and are
+     read through _UCD_access_fpreg().  */
+  if (regnum > UNW_S390X_R15 && regnum != UNW_S390X_IP)
+    goto badreg;
+
   static const uint8_t remap_regs[] =
     {
       [UNW_S390X_IP]  = offsetof(struct user_regs_struct, psw.addr) / sizeof(long),
