@@ -194,6 +194,26 @@ check_x86_64_registers(unw_cursor_t *c)
 }
 #endif
 
+#if defined(UNW_TARGET_S390X) && defined(__linux__)
+/* UNW_S390X_F0..F15 sit between R15 and IP in s390x_regnum_t and must be
+ * rejected by _UCD_access_reg(), not mapped to pr_reg[0]. */
+static void
+check_s390x_registers(unw_addr_space_t as, struct UCD_info *ui)
+{
+  int reg;
+
+  for (reg = UNW_S390X_F0; reg <= UNW_S390X_F15; reg++)
+    {
+      unw_word_t val = 0;
+      int ret = _UCD_access_reg(as, reg, &val, 0, ui);
+
+      if (ret != -UNW_EINVAL)
+        error_msg_and_die("FAILURE: _UCD_access_reg(%d) returned %d, "
+                          "expected %d", reg, ret, -UNW_EINVAL);
+    }
+}
+#endif
+
 int
 main(int argc UNUSED, char **argv)
 {
@@ -261,6 +281,10 @@ main(int argc UNUSED, char **argv)
 #if defined(UNW_TARGET_X86_64) && defined(__linux__)
   if (testcase)
     check_x86_64_registers(&c);
+#endif
+#if defined(UNW_TARGET_S390X) && defined(__linux__)
+  if (testcase)
+    check_s390x_registers(as, ui);
 #endif
 
   for (;;)
