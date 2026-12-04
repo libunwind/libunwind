@@ -135,4 +135,19 @@ static inline const uint8_t* elf_w (get_program_segment) (const struct elf_image
   return result;
 }
 
+/* Return the program header table of EI, or NULL if the ELF header
+   describes one that does not fit in the image.  The entries are
+   sizeof (Elf_W (Phdr)) apart, the only e_phentsize producers emit.  */
+static inline Elf_W (Phdr) *
+elf_w (program_header_table) (const struct elf_image *ei)
+{
+  const Elf_W (Ehdr) *ehdr = ei->image;
+
+  if (ei->size < sizeof (*ehdr) || ehdr->e_phoff > ei->size
+      || ehdr->e_phnum > (ei->size - ehdr->e_phoff) / sizeof (Elf_W (Phdr)))
+    return NULL;
+
+  return (Elf_W (Phdr) *) ((char *) ei->image + ehdr->e_phoff);
+}
+
 #endif /* elfxx_h */
