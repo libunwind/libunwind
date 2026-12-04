@@ -221,7 +221,10 @@ x86_64_r_uc_addr (ucontext_t *uc, int reg)
   return addr;
 }
 
-/* sigreturn() is a no-op on x86_64 glibc.  */
+/* glibc's sigreturn() always fails with ENOSYS on x86_64, and the kernel only
+   has rt_sigreturn, which takes no arguments and finds the signal frame from
+   the stack pointer.  Point %rsp at the frame's ucontext and make the system
+   call directly.  */
 HIDDEN NORETURN void
 x86_64_sigreturn (unw_cursor_t *cursor)
 {
