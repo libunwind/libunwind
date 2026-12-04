@@ -65,7 +65,8 @@ noinst_PROGRAMS_common =
 check_PROGRAMS_arch =
 check_PROGRAMS_cdep =
 check_PROGRAMS_common = test-proc-info test-static-link \
-			test-strerror test-eh-frame-hdr-sdata8
+			test-strerror test-eh-frame-hdr-sdata8 \
+			test-eh-frame-hdr-fde-count
 check_SCRIPTS_arch =
 check_SCRIPTS_cdep =
 check_SCRIPTS_common =	check-namespace.sh
@@ -394,6 +395,8 @@ test_static_link_LDADD = $(LIBUNWIND)
 test_strerror_LDADD = $(LIBUNWIND)
 test_eh_frame_hdr_sdata8_SOURCES = test-eh-frame-hdr-sdata8.c
 test_eh_frame_hdr_sdata8_LDADD =
+test_eh_frame_hdr_fde_count_SOURCES = test-eh-frame-hdr-fde-count.c
+test_eh_frame_hdr_fde_count_LDADD =
 Lrs_race_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
 Ltest_varargs_LDADD = $(LIBUNWIND_local)
 Ltest_sig_first_insn_LDADD = $(LIBUNWIND_local)

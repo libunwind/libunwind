@@ -816,6 +816,12 @@ dwarf_callback (struct dl_phdr_info *info, size_t size, void *ptr)
           int is_sdata8 = (hdr->table_enc == (DW_EH_PE_datarel | DW_EH_PE_sdata8));
           size_t entry_size = is_sdata8 ? sizeof (struct table_entry64)
                                         : sizeof (struct table_entry);
+          /* Offset of the table within the PT_GNU_EH_FRAME segment, whose
+             extent is what bounds fde_count. */
+          unw_word_t table_off = addr - (unw_word_t) (uintptr_t) hdr;
+          size_t avail = p_eh_hdr->p_memsz > table_off
+                         ? (size_t) (p_eh_hdr->p_memsz - table_off) : 0;
+
           di->format = is_sdata8 ? UNW_INFO_FORMAT_REMOTE_TABLE_64
                                  : UNW_INFO_FORMAT_REMOTE_TABLE;
           di->start_ip = p_text->p_vaddr + load_base;
@@ -823,7 +829,8 @@ dwarf_callback (struct dl_phdr_info *info, size_t size, void *ptr)
           di->u.rti.name_ptr = (unw_word_t) (uintptr_t) info->dlpi_name;
           di->u.rti.table_data = addr;
           assert (entry_size % sizeof (unw_word_t) == 0);
-          di->u.rti.table_len = (fde_count * entry_size
+          di->u.rti.table_len = (eh_frame_hdr_table_size (fde_count, entry_size,
+                                                          avail)
                                  / sizeof (unw_word_t));
           /* For the binary-search table in the eh_frame_hdr, data-relative
              means relative to the start of that section... */
