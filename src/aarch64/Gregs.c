@@ -27,6 +27,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include "dwarf_i.h"
 #include "unwind_i.h"
 
+#if defined(__linux__) && !defined(UNW_REMOTE_ONLY)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+
 HIDDEN int
 tdep_access_reg (struct cursor *c, unw_regnum_t reg, unw_word_t *valp,
                  int write)
@@ -117,6 +122,17 @@ tdep_access_reg (struct cursor *c, unw_regnum_t reg, unw_word_t *valp,
           unw_word_t addr = DWARF_GET_LOC (c->dwarf.loc[reg]);
           if (addr == 0)
             {
+#if defined(__linux__) && !defined(UNW_REMOTE_ONLY) && defined(HWCAP_SVE)
+              /* VG is not saved in the context.  Local unwinding stays on
+                 the current thread, so read its vector length.  */
+              if (as == unw_local_addr_space
+                  && (getauxval (AT_HWCAP) & HWCAP_SVE))
+                {
+                  __asm__ __volatile__ (".arch_extension sve\n\tcntd %0"
+                                        : "=r" (*valp));
+                  return 0;
+                }
+#endif
               return -1;
             }
           uint16_t val16;
