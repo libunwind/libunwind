@@ -94,6 +94,7 @@ tests/aarch64-test-plt
 tests/[GL]aarch64-test-frame-record
 tests/[GL]aarch64-test-frame-size
 tests/aarch64-test-lr-fallback
+tests/aarch64-test-vg-fallback
 tests/[GL]arm-test-debug-frame-bt
 tests/*.log
 tests/*.trs

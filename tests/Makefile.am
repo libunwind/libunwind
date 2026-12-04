@@ -108,7 +108,7 @@ if ARCH_AARCH64
                          Laarch64-test-frame-record Gaarch64-test-frame-record \
                          Laarch64-test-frame-size Gaarch64-test-frame-size \
                          Laarch64-test-signal-frame Gaarch64-test-signal-frame \
-                         aarch64-test-lr-fallback
+                         aarch64-test-lr-fallback aarch64-test-vg-fallback
 endif
 
  check_PROGRAMS_cdep +=	Gtest-bt Ltest-bt				 \
@@ -325,6 +325,8 @@ Gaarch64_test_signal_frame_SOURCES = aarch64-test-signal-frame.c
 aarch64_test_lr_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 aarch64_test_lr_fallback_SOURCES = aarch64-test-lr-fallback.c \
                                    aarch64-test-lr-fallback-asm.S
+aarch64_test_vg_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+aarch64_test_vg_fallback_SOURCES = aarch64-test-vg-fallback.c
 
 if COMPILER_SUPPORTS_MARCH_ARMV8_A_SVE
  Garm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve $(UNW_EXTRA_SVE_FLAGS)
@@ -489,6 +491,7 @@ Laarch64_test_signal_frame_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 Laarch64_test_signal_frame_LDADD = $(LIBUNWIND_local)
 Gaarch64_test_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 aarch64_test_lr_fallback_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
+aarch64_test_vg_fallback_LDADD = $(LIBUNWIND_local)
 
 # Also copy scripts with .sh extension (for other scripts)
 # Using explicit absolute path and .PHONY to avoid VPATH issues
