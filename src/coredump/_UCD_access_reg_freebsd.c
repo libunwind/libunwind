@@ -101,6 +101,30 @@ _UCD_access_reg (unw_addr_space_t as,
   case UNW_X86_64_RSP:
      *valp = ui->prstatus->pr_reg.r_rsp;
      break;
+  case UNW_X86_64_R8:
+     *valp = ui->prstatus->pr_reg.r_r8;
+     break;
+  case UNW_X86_64_R9:
+     *valp = ui->prstatus->pr_reg.r_r9;
+     break;
+  case UNW_X86_64_R10:
+     *valp = ui->prstatus->pr_reg.r_r10;
+     break;
+  case UNW_X86_64_R11:
+     *valp = ui->prstatus->pr_reg.r_r11;
+     break;
+  case UNW_X86_64_R12:
+     *valp = ui->prstatus->pr_reg.r_r12;
+     break;
+  case UNW_X86_64_R13:
+     *valp = ui->prstatus->pr_reg.r_r13;
+     break;
+  case UNW_X86_64_R14:
+     *valp = ui->prstatus->pr_reg.r_r14;
+     break;
+  case UNW_X86_64_R15:
+     *valp = ui->prstatus->pr_reg.r_r15;
+     break;
   case UNW_X86_64_RIP:
      *valp = ui->prstatus->pr_reg.r_rip;
      break;

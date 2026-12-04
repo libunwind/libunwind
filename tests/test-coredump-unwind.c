@@ -163,7 +163,7 @@ check_empty_filename_buffer(unw_addr_space_t as, unw_cursor_t *c,
                       ret, expected);
 }
 
-#if defined(UNW_TARGET_X86_64) && defined(__linux__)
+#if defined(UNW_TARGET_X86_64) && (defined(__linux__) || defined(__FreeBSD__))
 /* crasher faults with 0x0808080808080808 in r8, 0x0909090909090909 in r9,
  * 0x1010101010101010 in r10 and so on up to r15. */
 static void
@@ -278,7 +278,7 @@ main(int argc UNUSED, char **argv)
 
   if (testcase)
     check_empty_filename_buffer(as, &c, ui);
-#if defined(UNW_TARGET_X86_64) && defined(__linux__)
+#if defined(UNW_TARGET_X86_64) && (defined(__linux__) || defined(__FreeBSD__))
   if (testcase)
     check_x86_64_registers(&c);
 #endif

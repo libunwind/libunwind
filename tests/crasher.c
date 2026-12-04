@@ -102,7 +102,7 @@ int c(int x);
 
 int NOINLINE a(void)
 {
-#if defined(__x86_64__) && defined(__linux__)
+#if defined(__x86_64__) && (defined(__linux__) || defined(__FreeBSD__))
   /* Fault with distinct values in r8-r15 so the core reader can check that
    * each register comes from its own slot (see test-coredump-unwind.c). */
   __asm__ __volatile__ (
