@@ -845,6 +845,17 @@ if not unw_remote_only
         test(_exe.name(), _exe, env: _env)
 
         _exe = executable(
+            'aarch64-test-vg-fallback',
+            'aarch64-test-vg-fallback.c',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
             'Laarch64-test-signal-frame',
             'aarch64-test-signal-frame.c',
             c_args: ['-DUNW_LOCAL_ONLY'],
