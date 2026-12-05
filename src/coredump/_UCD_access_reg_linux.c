@@ -250,25 +250,27 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
       [UNW_X86_TRAPNO] = offsetof(struct user_regs_struct, orig_eax) / sizeof(long),
     };
 #elif defined(UNW_TARGET_X86_64)
+  /* x32 has 32-bit longs and 64-bit general register slots. */
+  enum { reg_size = sizeof (ui->prstatus->pr_reg[0]) };
   static const int8_t remap_regs[] =
     {
-      [UNW_X86_64_RAX]    = offsetof(struct user_regs_struct, rax) / sizeof(long),
-      [UNW_X86_64_RDX]    = offsetof(struct user_regs_struct, rdx) / sizeof(long),
-      [UNW_X86_64_RCX]    = offsetof(struct user_regs_struct, rcx) / sizeof(long),
-      [UNW_X86_64_RBX]    = offsetof(struct user_regs_struct, rbx) / sizeof(long),
-      [UNW_X86_64_RSI]    = offsetof(struct user_regs_struct, rsi) / sizeof(long),
-      [UNW_X86_64_RDI]    = offsetof(struct user_regs_struct, rdi) / sizeof(long),
-      [UNW_X86_64_RBP]    = offsetof(struct user_regs_struct, rbp) / sizeof(long),
-      [UNW_X86_64_RSP]    = offsetof(struct user_regs_struct, rsp) / sizeof(long),
-      [UNW_X86_64_R8]     = offsetof(struct user_regs_struct, r8) / sizeof(long),
-      [UNW_X86_64_R9]     = offsetof(struct user_regs_struct, r9) / sizeof(long),
-      [UNW_X86_64_R10]    = offsetof(struct user_regs_struct, r10) / sizeof(long),
-      [UNW_X86_64_R11]    = offsetof(struct user_regs_struct, r11) / sizeof(long),
-      [UNW_X86_64_R12]    = offsetof(struct user_regs_struct, r12) / sizeof(long),
-      [UNW_X86_64_R13]    = offsetof(struct user_regs_struct, r13) / sizeof(long),
-      [UNW_X86_64_R14]    = offsetof(struct user_regs_struct, r14) / sizeof(long),
-      [UNW_X86_64_R15]    = offsetof(struct user_regs_struct, r15) / sizeof(long),
-      [UNW_X86_64_RIP]    = offsetof(struct user_regs_struct, rip) / sizeof(long),
+      [UNW_X86_64_RAX]    = offsetof(struct user_regs_struct, rax) / reg_size,
+      [UNW_X86_64_RDX]    = offsetof(struct user_regs_struct, rdx) / reg_size,
+      [UNW_X86_64_RCX]    = offsetof(struct user_regs_struct, rcx) / reg_size,
+      [UNW_X86_64_RBX]    = offsetof(struct user_regs_struct, rbx) / reg_size,
+      [UNW_X86_64_RSI]    = offsetof(struct user_regs_struct, rsi) / reg_size,
+      [UNW_X86_64_RDI]    = offsetof(struct user_regs_struct, rdi) / reg_size,
+      [UNW_X86_64_RBP]    = offsetof(struct user_regs_struct, rbp) / reg_size,
+      [UNW_X86_64_RSP]    = offsetof(struct user_regs_struct, rsp) / reg_size,
+      [UNW_X86_64_R8]     = offsetof(struct user_regs_struct, r8) / reg_size,
+      [UNW_X86_64_R9]     = offsetof(struct user_regs_struct, r9) / reg_size,
+      [UNW_X86_64_R10]    = offsetof(struct user_regs_struct, r10) / reg_size,
+      [UNW_X86_64_R11]    = offsetof(struct user_regs_struct, r11) / reg_size,
+      [UNW_X86_64_R12]    = offsetof(struct user_regs_struct, r12) / reg_size,
+      [UNW_X86_64_R13]    = offsetof(struct user_regs_struct, r13) / reg_size,
+      [UNW_X86_64_R14]    = offsetof(struct user_regs_struct, r14) / reg_size,
+      [UNW_X86_64_R15]    = offsetof(struct user_regs_struct, r15) / reg_size,
+      [UNW_X86_64_RIP]    = offsetof(struct user_regs_struct, rip) / reg_size,
     };
 #elif defined(UNW_TARGET_ALPHA)
   if (regnum > UNW_ALPHA_R30 && regnum != UNW_ALPHA_PC)
@@ -341,9 +343,6 @@ _UCD_access_reg (unw_addr_space_t  as UNUSED,
 #endif
 #endif
 
-  /* pr_reg is a long[] array, but it contains struct user_regs_struct's
-   * image.
-   */
   Debug(1, "pr_reg[%d]:%ld (0x%lx)\n", regnum,
                 (long)ui->prstatus->pr_reg[regnum],
                 (long)ui->prstatus->pr_reg[regnum]
