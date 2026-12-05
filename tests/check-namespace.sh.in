@@ -78,6 +78,12 @@ fetch_symtab () {
 	symtab=`echo "$symtab" | grep -v "^${line}"\$`
     done;
     IFS="$saved_IFS"
+
+    #
+    # libunwind defines no absolute symbols; any present come from the
+    # link command line, e.g. -Wl,--defsym=foo=0 in LDFLAGS.
+    #
+    symtab=`echo "$symtab" | grep -v '^[0-9a-fA-F]* A '`
 }
 
 ignore () {
