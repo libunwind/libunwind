@@ -135,4 +135,21 @@ static inline const uint8_t* elf_w (get_program_segment) (const struct elf_image
   return result;
 }
 
+/* Returns the string at OFFSET in the STRTAB_SIZE-byte string table STRTAB,
+   or NULL if OFFSET lies outside the table or the string it names is not
+   terminated inside it.  Section and symbol name offsets come from the file
+   being unwound, so neither can be taken on faith.  */
+static inline const char* elf_w (string_at) (const char *strtab,
+                                             size_t strtab_size,
+                                             Elf_W (Word) offset)
+{
+  if (!strtab || offset >= strtab_size)
+    return NULL;
+
+  if (memchr (strtab + offset, '\0', strtab_size - offset) == NULL)
+    return NULL;
+
+  return strtab + offset;
+}
+
 #endif /* elfxx_h */

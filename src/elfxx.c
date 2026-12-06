@@ -41,7 +41,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
  */
 struct symbol_info
 {
-  const char         *strtab;    /**< Pointer to the ELF image STRTAB section */
+  const char         *name;      /**< The symbol name, NULL if its st_name is
+                                      not a valid offset into the STRTAB */
   const Elf_W (Sym)  *sym;       /**< Pointer to an ELF image SYMTAB entry */
   Elf_W (Addr)        start_ip;  /**< Pointer to the start address of a function */
 };
@@ -101,7 +102,8 @@ elf_w (section_table) (const struct elf_image *ei)
 }
 
 static char*
-elf_w (string_table) (const struct elf_image *ei, Elf_W (Word) section)
+elf_w (string_table) (const struct elf_image *ei, Elf_W (Word) section,
+                      size_t *table_size)
 {
   Elf_W (Ehdr) *ehdr = ei->image;
   Elf_W (Shdr) *shdr = elf_w (section_table) (ei);
@@ -130,6 +132,7 @@ elf_w (string_table) (const struct elf_image *ei, Elf_W (Word) section)
     }
 
   Debug (16, "strtab=0x%lx\n", (long) str_shdr->sh_offset);
+  *table_size = (size_t) str_shdr->sh_size;
   return ei->image + str_shdr->sh_offset;
 }
 
@@ -165,6 +168,7 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
   uint32_t *gnu_hash = NULL;
   Elf_W (Addr) val;
   const char *strtab = NULL;
+  size_t strtab_size = 0;
   int ret = -UNW_ENOINFO;
   size_t i;
   Elf_W(Dyn) *dyn = NULL;
@@ -194,6 +198,9 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
         case DT_STRTAB:
           strtab = (const char *) ((char *) ei->image + dyn->d_un.d_ptr - file_offset);
           break;
+        case DT_STRSZ:
+          strtab_size = (size_t) dyn->d_un.d_val;
+          break;
         case DT_HASH:
           hash = (Elf_W (Word) *) ((char *) ei->image + dyn->d_un.d_ptr - file_offset);
           break;
@@ -208,7 +215,7 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
         }
     }
 
-  if (!symtab || !strtab || (!hash && !gnu_hash))
+  if (!symtab || !strtab || !strtab_size || (!hash && !gnu_hash))
       return -UNW_ENOINFO;
 
   if (elf_w (dynamic_symtab_count) (hash, gnu_hash, &sym_num) < 0)
@@ -224,12 +231,16 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
             val += load_offset;
           if (tdep_get_func_addr (as, val, &val, context->arg) < 0)
             continue;
+
+          const char *sym_name = elf_w (string_at) (strtab, strtab_size,
+                                                    sym->st_name);
           Debug (16, "0x%016lx info=0x%02x %s\n",
-                 (long) val, sym->st_info, strtab + sym->st_name);
+                 (long) val, sym->st_info,
+                 sym_name != NULL ? sym_name : "<bad st_name>");
 
           struct symbol_info syminfo =
             {
-              .strtab = strtab,
+              .name = sym_name,
               .sym = sym,
               .start_ip = val
             };
@@ -263,6 +274,7 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t                    as UNUSED,
   Elf_W (Addr) val;
   int i, ret = -UNW_ENOINFO;
   char *strtab;
+  size_t strtab_size = 0;
 
   if (!elf_w (valid_object) (ei))
     return -UNW_ENOINFO;
@@ -288,7 +300,7 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t                    as UNUSED,
           symtab_end = (Elf_W (Sym) *) ((char *) symtab + shdr->sh_size);
           syment_size = shdr->sh_entsize;
 
-          strtab = elf_w (string_table) (ei, shdr->sh_link);
+          strtab = elf_w (string_table) (ei, shdr->sh_link, &strtab_size);
           if (!strtab)
             break;
 
@@ -308,12 +320,16 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t                    as UNUSED,
                     val += load_offset;
                   if (tdep_get_func_addr (as, val, &val, context->arg) < 0)
                     continue;
+
+                  const char *sym_name = elf_w (string_at) (strtab, strtab_size,
+                                                            sym->st_name);
                   Debug (16, "0x%016lx info=0x%02x %s\n",
-                         (long) val, sym->st_info, strtab + sym->st_name);
+                         (long) val, sym->st_info,
+                         sym_name != NULL ? sym_name : "<bad st_name>");
 
                   struct symbol_info syminfo =
                     {
-                      .strtab   = strtab,
+                      .name     = sym_name,
                       .sym      = sym,
                       .start_ip = val
                     };
@@ -349,7 +365,8 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t                    as UNUSED,
  * @param[in]  syminfo  Information on the SYMTAB entry found for the IP
  * @param[in]  data     Information on where to put the symbol name found
  *
- * @returns -UNW_ENOINFO if the context does not match the symtab
+ * @returns -UNW_ENOINFO if the context does not match the symtab, or the
+ *          symbol has no name inside the string table
  * @returns -UNW_ENOMEM if the found symbol will not fit in the buffer
  * @returns UNE_ESUCCESS otherwise
  */
@@ -364,10 +381,13 @@ elf_w (lookup_symbol_callback)(const struct symbol_lookup_context *context,
   if (context->ip >= syminfo->start_ip &&
       context->ip < (syminfo->start_ip + syminfo->sym->st_size))
     {
+      if (syminfo->name == NULL)
+        return -UNW_ENOINFO;
+
       if ((Elf_W (Addr)) (context->ip - syminfo->start_ip) < *(context->min_dist))
         {
           *(context->min_dist) = (Elf_W (Addr)) (context->ip - syminfo->start_ip);
-          char const* const sym_name     = syminfo->strtab + syminfo->sym->st_name;
+          char const* const sym_name     = syminfo->name;
           size_t            sym_name_len = strlen(sym_name);
           Debug (1, "candidate sym: %s@%#010lx\n", sym_name, syminfo->start_ip);
           if (sym_name_len >= d->buf_len)
@@ -794,6 +814,7 @@ elf_w (find_section) (const struct elf_image *ei, const char* secname)
   Elf_W (Ehdr) *ehdr = ei->image;
   Elf_W (Shdr) *shdr;
   char *strtab;
+  size_t strtab_size = 0;
   int i;
 
   if (!elf_w (valid_object) (ei))
@@ -803,13 +824,15 @@ elf_w (find_section) (const struct elf_image *ei, const char* secname)
   if (!shdr)
     return 0;
 
-  strtab = elf_w (string_table) (ei, ehdr->e_shstrndx);
+  strtab = elf_w (string_table) (ei, ehdr->e_shstrndx, &strtab_size);
   if (!strtab)
     return 0;
 
   for (i = 0; i < ehdr->e_shnum; ++i)
     {
-      if (strcmp (strtab + shdr->sh_name, secname) == 0)
+      const char *name = elf_w (string_at) (strtab, strtab_size, shdr->sh_name);
+
+      if (name != NULL && strcmp (name, secname) == 0)
         {
           if (shdr->sh_offset > ei->size
               || shdr->sh_size > ei->size - shdr->sh_offset)
