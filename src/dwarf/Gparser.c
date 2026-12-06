@@ -952,6 +952,10 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_reg_state *rs)
               break;
             }
 #endif
+          if (rs->reg.val[i] >= DWARF_NUM_PRESERVED_REGS)
+            {
+              return -UNW_EBADFRAME;
+            }
           new_loc[i] = new_loc[rs->reg.val[i]];
           break;
 
