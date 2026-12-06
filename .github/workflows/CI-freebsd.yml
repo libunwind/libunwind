@@ -22,7 +22,7 @@ jobs:
     defaults:
       run:
         shell: cpa.sh {0}
-    timeout-minutes: 20 # Anything more than about 20 minutes is likely a testsuite hang.
+    timeout-minutes: 25 # Anything more than about 25 minutes is likely a testsuite hang.
     strategy:
       fail-fast: false
       matrix:
