@@ -56,13 +56,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #  define MAY_ALIAS
 # endif
 # define WEAK           __attribute__((weak))
-# if defined(__clang__)
-#  define NO_SANITIZE_NULL __attribute__((no_sanitize("null")))
-# else
-/* GCC ignores no_sanitize("null"); use "undefined" to suppress all UBSan checks
- * in functions that intentionally dereference null pointers. */
-#  define NO_SANITIZE_NULL __attribute__((no_sanitize("undefined")))
-# endif
+/* For functions that dereference a null pointer on purpose.  GCC ignores
+   no_sanitize("null"), and Clang also reports a null store from its
+   alignment check, so turn off all of UBSan.  */
+# define NO_SANITIZE_NULL __attribute__((no_sanitize("undefined")))
 # if (__GNUC__ >= 3)
 #  define likely(x)     __builtin_expect ((x), 1)
 #  define unlikely(x)   __builtin_expect ((x), 0)
