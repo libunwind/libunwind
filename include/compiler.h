@@ -86,11 +86,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 # define unlikely(x)    (x)
 #endif
 
-/* True when compiled with AddressSanitizer.  Both GCC and Clang define
-   __SANITIZE_ADDRESS__; Clang also supports __has_feature(address_sanitizer)
-   but the macro is sufficient for our purposes. */
+/* True when compiled with AddressSanitizer.  GCC and Clang 22 and later
+   define __SANITIZE_ADDRESS__; older Clang only has
+   __has_feature(address_sanitizer).  */
 #if defined(__SANITIZE_ADDRESS__)
 # define RUNNING_WITH_ASAN 1
+#elif defined(__has_feature)
+# if __has_feature(address_sanitizer)
+#  define RUNNING_WITH_ASAN 1
+# else
+#  define RUNNING_WITH_ASAN 0
+# endif
 #else
 # define RUNNING_WITH_ASAN 0
 #endif
