@@ -143,6 +143,8 @@ jobs:
               >> /etc/apt/sources.list.d/ports.list
             echo "deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates main restricted universe" \
               >> /etc/apt/sources.list.d/ports.list
+            echo "deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-security main restricted universe" \
+              >> /etc/apt/sources.list.d/ports.list
             apt-get update
             # zlib1g and friends are Multi-Arch: same, so the foreign-arch
             # package must match the installed amd64 version exactly. The
@@ -363,6 +365,8 @@ jobs:
             echo "deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME main restricted universe" \
               >> /etc/apt/sources.list.d/ports.list
             echo "deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates main restricted universe" \
+              >> /etc/apt/sources.list.d/ports.list
+            echo "deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-security main restricted universe" \
               >> /etc/apt/sources.list.d/ports.list
             apt-get update
             # zlib1g and friends are Multi-Arch: same, so the foreign-arch
