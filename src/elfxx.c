@@ -185,7 +185,7 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
   const Elf_W (Word) *hash = NULL;
   const uint32_t *gnu_hash = NULL;
   Elf_W (Addr) symtab_va = 0, strtab_va = 0, hash_va = 0, gnu_hash_va = 0;
-  size_t symtab_size = 0, strtab_size = 0, hash_size = 0, gnu_hash_size = 0;
+  size_t symtab_size = 0, hash_size = 0, gnu_hash_size = 0;
   Elf_W (Addr) val;
   const char *strtab = NULL;
   size_t strtab_size = 0;
