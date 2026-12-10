@@ -65,7 +65,8 @@ noinst_PROGRAMS_common =
 check_PROGRAMS_arch =
 check_PROGRAMS_cdep =
 check_PROGRAMS_common = test-proc-info test-static-link \
-			test-strerror test-eh-frame-hdr-sdata8
+			test-strerror test-eh-frame-hdr-sdata8 \
+			test-eh-frame-hdr-fde-count
 check_SCRIPTS_arch =
 check_SCRIPTS_cdep =
 check_SCRIPTS_common =	check-namespace.sh
@@ -108,7 +109,7 @@ if ARCH_AARCH64
                          Laarch64-test-frame-record Gaarch64-test-frame-record \
                          Laarch64-test-frame-size Gaarch64-test-frame-size \
                          Laarch64-test-signal-frame Gaarch64-test-signal-frame \
-                         aarch64-test-lr-fallback
+                         aarch64-test-lr-fallback aarch64-test-vg-fallback
 endif
 
  check_PROGRAMS_cdep +=	Gtest-bt Ltest-bt				 \
@@ -164,10 +165,12 @@ endif
 
 if USE_ELF32
  check_PROGRAMS_cdep += test-elf32-gnu-hash test-elf32-find-section
+ check_PROGRAMS_cdep += test-elf32-dynamic-symtab
 endif
 
 if USE_ELF64
  check_PROGRAMS_cdep += test-elf64-gnu-hash test-elf64-find-section
+ check_PROGRAMS_cdep += test-elf64-dynamic-symtab
 endif
 
 # run-debuglink needs objcopy and strip to build a separate debug file; it
@@ -325,6 +328,8 @@ Gaarch64_test_signal_frame_SOURCES = aarch64-test-signal-frame.c
 aarch64_test_lr_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 aarch64_test_lr_fallback_SOURCES = aarch64-test-lr-fallback.c \
                                    aarch64-test-lr-fallback-asm.S
+aarch64_test_vg_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+aarch64_test_vg_fallback_SOURCES = aarch64-test-vg-fallback.c
 
 if COMPILER_SUPPORTS_MARCH_ARMV8_A_SVE
  Garm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve $(UNW_EXTRA_SVE_FLAGS)
@@ -358,6 +363,8 @@ test_elf32_gnu_hash_SOURCES = test-elf32-gnu-hash.c
 test_elf64_gnu_hash_SOURCES = test-elf64-gnu-hash.c
 test_elf32_find_section_SOURCES = test-elf32-find-section.c
 test_elf64_find_section_SOURCES = test-elf64-find-section.c
+test_elf32_dynamic_symtab_SOURCES = test-elf32-dynamic-symtab.c
+test_elf64_dynamic_symtab_SOURCES = test-elf64-dynamic-symtab.c
 test_debuglink_SOURCES = test-debuglink.c
 
 LIBUNWIND = $(top_builddir)/src/libunwind-$(arch).la
@@ -392,6 +399,8 @@ test_static_link_LDADD = $(LIBUNWIND)
 test_strerror_LDADD = $(LIBUNWIND)
 test_eh_frame_hdr_sdata8_SOURCES = test-eh-frame-hdr-sdata8.c
 test_eh_frame_hdr_sdata8_LDADD =
+test_eh_frame_hdr_fde_count_SOURCES = test-eh-frame-hdr-fde-count.c
+test_eh_frame_hdr_fde_count_LDADD =
 Lrs_race_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
 Ltest_varargs_LDADD = $(LIBUNWIND_local)
 Ltest_sig_first_insn_LDADD = $(LIBUNWIND_local)
@@ -412,6 +421,8 @@ test_elf32_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf64_gnu_hash_LDADD = $(LIBUNWIND_internal)
 test_elf32_find_section_LDADD = $(LIBUNWIND_internal)
 test_elf64_find_section_LDADD = $(LIBUNWIND_internal)
+test_elf32_dynamic_symtab_LDADD = $(LIBUNWIND_internal)
+test_elf64_dynamic_symtab_LDADD = $(LIBUNWIND_internal)
 test_dwarf_encoded_pointer_LDADD = $(LIBUNWIND_internal)
 Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
@@ -489,6 +500,7 @@ Laarch64_test_signal_frame_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 Laarch64_test_signal_frame_LDADD = $(LIBUNWIND_local)
 Gaarch64_test_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 aarch64_test_lr_fallback_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
+aarch64_test_vg_fallback_LDADD = $(LIBUNWIND_local)
 
 # Also copy scripts with .sh extension (for other scripts)
 # Using explicit absolute path and .PHONY to avoid VPATH issues

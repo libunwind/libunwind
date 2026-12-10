@@ -33,6 +33,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include "dwarf-eh.h"
 #include "dwarf_i.h"
 
+#include "Gfind_proc_info_i.h"
+
 #define to_unw_word(p) ((unw_word_t) (uintptr_t) (p))
 
 int
@@ -63,7 +65,9 @@ dwarf_find_unwind_table (struct elf_dyn_info *edi,
     return -UNW_ENOINFO;
 
   ehdr = edi->ei.image;
-  phdr = (Elf_W(Phdr) *) ((char *) edi->ei.image + ehdr->e_phoff);
+  phdr = elf_w (program_header_table) (&edi->ei);
+  if (!phdr)
+    return -UNW_ENOINFO;
 
   for (i = 0; i < ehdr->e_phnum; ++i)
     {
@@ -121,14 +125,17 @@ dwarf_find_unwind_table (struct elf_dyn_info *edi,
 
   if (peh_hdr)
     {
-      Elf_W(Dyn) *dyn = (Elf_W(Dyn) *)elf_w (get_program_segment) (&edi->ei, pdyn, NULL);
+      const uint8_t *dyn_end;
+      Elf_W(Dyn) *dyn = (Elf_W(Dyn) *)elf_w (get_program_segment) (&edi->ei, pdyn, &dyn_end);
       if (dyn)
         {
           /* For dynamically linked executables and shared libraries,
              DT_PLTGOT is the value that data-relative addresses are
-             relative to for that object.  We call this the "gp".  */
+             relative to for that object.  We call this the "gp".  The
+             section comes from the file, so stop at the segment end.  */
 
-          for (; dyn->d_tag != DT_NULL; ++dyn)
+          for (; (size_t) (dyn_end - (const uint8_t *) dyn) >= sizeof (*dyn)
+                 && dyn->d_tag != DT_NULL; ++dyn)
             if (dyn->d_tag == DT_PLTGOT)
               {
                 /* Assume that _DYNAMIC is writable and GLIBC has
@@ -196,17 +203,26 @@ dwarf_find_unwind_table (struct elf_dyn_info *edi,
 
       {
         int is_sdata8 = (hdr->table_enc == (DW_EH_PE_datarel | DW_EH_PE_sdata8));
-        size_t entry_size = is_sdata8 ? 16 : 8;
+        size_t entry_size = is_sdata8 ? sizeof (struct table_entry64)
+                                      : sizeof (struct table_entry);
+        /* Offset of the table within the PT_GNU_EH_FRAME segment, whose
+           extent is what bounds fde_count. */
+        unw_word_t table_off = (addr - to_unw_word (edi->ei.image)
+                                - peh_hdr->p_offset);
+        size_t avail = peh_hdr->p_memsz > table_off
+                       ? (size_t) (peh_hdr->p_memsz - table_off) : 0;
 
         edi->di_cache.start_ip = start_ip;
         edi->di_cache.end_ip = end_ip;
         edi->di_cache.format = is_sdata8 ? UNW_INFO_FORMAT_REMOTE_TABLE_64
                                          : UNW_INFO_FORMAT_REMOTE_TABLE;
         edi->di_cache.u.rti.name_ptr = 0;
-        edi->di_cache.u.rti.table_len = (fde_count * entry_size) / sizeof (unw_word_t);
+        edi->di_cache.u.rti.table_len = eh_frame_hdr_table_size (fde_count,
+                                                                 entry_size,
+                                                                 avail)
+                                        / sizeof (unw_word_t);
         edi->di_cache.u.rti.table_data = ((load_base + peh_hdr->p_vaddr)
-                                       + (addr - to_unw_word (edi->ei.image)
-                                          - peh_hdr->p_offset));
+                                       + table_off);
 
         /* For the binary-search table in the eh_frame_hdr, data-relative
            means relative to the start of that section... */

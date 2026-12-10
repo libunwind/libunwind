@@ -70,6 +70,15 @@ if host_machine.system() != 'windows'
     )
     test(_exe.name(), _exe, env: _env)
 
+    _exe = executable(
+        'test-eh-frame-hdr-fde-count',
+        'test-eh-frame-hdr-fde-count.c',
+        include_directories: _inc,
+        dependencies: [libc_deps],
+        override_options: _opts,
+    )
+    test(_exe.name(), _exe, env: _env)
+
     # lzma_dep/zlib_dep are occasionally resolved to a shared object with no
     # matching static archive (e.g. Ubuntu's liblzma-dev/zlib1g-dev), which
     # -static can't link against. Probe for that instead of assuming it works.
@@ -654,6 +663,16 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'test-elf32-dynamic-symtab',
+            'test-elf32-dynamic-symtab.c',
+            link_with: libunwind_internal_local_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     elif target_machine.cpu_family() in [
         'aarch64',
         'alpha',
@@ -676,6 +695,16 @@ if not unw_remote_only
         _exe = executable(
             'test-elf64-find-section',
             'test-elf64-find-section.c',
+            link_with: libunwind_internal_local_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'test-elf64-dynamic-symtab',
+            'test-elf64-dynamic-symtab.c',
             link_with: libunwind_internal_local_lib,
             include_directories: _inc,
             dependencies: [libc_deps],
@@ -840,6 +869,17 @@ if not unw_remote_only
             link_with: libunwind_lib,
             include_directories: _inc,
             dependencies: [libc_deps, threads_dep],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'aarch64-test-vg-fallback',
+            'aarch64-test-vg-fallback.c',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)

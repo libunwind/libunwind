@@ -136,18 +136,37 @@ elf_w (string_table) (const struct elf_image *ei, Elf_W (Word) section,
   return ei->image + str_shdr->sh_offset;
 }
 
-static Elf_W (Off)
-dynamic_va_to_file_offset (Elf_W (Addr) va, Elf_W (Phdr) *phdr, size_t phnum)
+/* Return a pointer to the SIZE bytes at virtual address VA, which a dynamic
+   section entry names, if the file contents of a PT_LOAD segment inside the
+   image cover them, or NULL otherwise.  *AVAIL receives the number of bytes
+   from VA to the end of that segment's file contents.  */
+static const void *
+elf_w (dynamic_va_to_pointer) (const struct elf_image *ei, Elf_W (Addr) va,
+                               size_t size, const Elf_W (Phdr) *phdr,
+                               size_t phnum, size_t *avail)
 {
   for (size_t i = 0; i < phnum; ++i)
     {
-      if (phdr[i].p_type != PT_LOAD)
+      const uint8_t *seg, *seg_end;
+      Elf_W (Addr) seg_off;
+      size_t seg_size;
+
+      if (phdr[i].p_type != PT_LOAD || va < phdr[i].p_vaddr)
         continue;
 
-      if (va >= phdr[i].p_vaddr && (va + sizeof(Elf_W (Addr))) < phdr[i].p_vaddr + phdr[i].p_filesz)
-        return phdr[i].p_offset + (va - phdr[i].p_vaddr);
+      seg = elf_w (get_program_segment) (ei, &phdr[i], &seg_end);
+      if (!seg)
+        continue;
+
+      seg_off = va - phdr[i].p_vaddr;
+      seg_size = (size_t) (seg_end - seg);
+      if (seg_off > seg_size || size > seg_size - (size_t) seg_off)
+        continue;
+
+      *avail = seg_size - (size_t) seg_off;
+      return seg + seg_off;
     }
-  return 0;
+  return NULL;
 }
 
 static int
@@ -159,66 +178,92 @@ elf_w (lookup_symbol_from_dynamic) (unw_addr_space_t                    as UNUSE
 {
   struct elf_image *ei = context->ei;
   Elf_W (Addr) load_offset = context->load_offset;
-  Elf_W (Addr) file_offset = 0;
   Elf_W (Ehdr) *ehdr = ei->image;
-  Elf_W (Sym) *sym = NULL, *symtab = NULL;
-  Elf_W (Phdr) *phdr;
+  const Elf_W (Sym) *sym = NULL, *symtab = NULL;
+  const Elf_W (Phdr) *phdr;
   Elf_W (Word) sym_num = 0;
-  Elf_W (Word) *hash = NULL;
-  uint32_t *gnu_hash = NULL;
+  const Elf_W (Word) *hash = NULL;
+  const uint32_t *gnu_hash = NULL;
+  Elf_W (Addr) symtab_va = 0, strtab_va = 0, hash_va = 0, gnu_hash_va = 0;
+  size_t symtab_size = 0, strtab_size = 0, hash_size = 0, gnu_hash_size = 0;
   Elf_W (Addr) val;
   const char *strtab = NULL;
   size_t strtab_size = 0;
   int ret = -UNW_ENOINFO;
   size_t i;
-  Elf_W(Dyn) *dyn = NULL;
+  const Elf_W (Dyn) *dyn = NULL;
+  const uint8_t *dyn_end = NULL;
 
-  phdr = (Elf_W (Phdr) *) ((char *) ei->image + ehdr->e_phoff);
+  phdr = elf_w (program_header_table) (ei);
+  if (!phdr)
+    return -UNW_ENOINFO;
+
   for (i = 0; i < ehdr->e_phnum; ++i)
-    if (phdr[i].p_type == PT_PHDR)
+    if (phdr[i].p_type == PT_DYNAMIC)
       {
-        file_offset = phdr[i].p_vaddr - phdr[i].p_offset;
-      }
-    else if (phdr[i].p_type == PT_DYNAMIC)
-      {
-        dyn = (Elf_W (Dyn) *) elf_w (get_program_segment) (ei, &phdr[i], NULL);
+        dyn = (const Elf_W (Dyn) *) elf_w (get_program_segment) (ei, &phdr[i],
+                                                                 &dyn_end);
         break;
       }
 
   if (!dyn)
     return -UNW_ENOINFO;
 
-  for (; dyn->d_tag != DT_NULL; ++dyn)
+  /* The dynamic section comes from the file, so stop the walk at the end
+     of its segment rather than at a DT_NULL that may never come.  */
+  for (; (size_t) (dyn_end - (const uint8_t *) dyn) >= sizeof (*dyn)
+         && dyn->d_tag != DT_NULL; ++dyn)
     {
       switch (dyn->d_tag)
         {
         case DT_SYMTAB:
-          symtab = (Elf_W (Sym) *) ((char *) ei->image + dyn->d_un.d_ptr - file_offset);
+          symtab_va = dyn->d_un.d_ptr;
           break;
         case DT_STRTAB:
-          strtab = (const char *) ((char *) ei->image + dyn->d_un.d_ptr - file_offset);
+          strtab_va = dyn->d_un.d_ptr;
           break;
         case DT_STRSZ:
           strtab_size = (size_t) dyn->d_un.d_val;
           break;
         case DT_HASH:
-          hash = (Elf_W (Word) *) ((char *) ei->image + dyn->d_un.d_ptr - file_offset);
+          hash_va = dyn->d_un.d_ptr;
           break;
         case DT_GNU_HASH:
-          {
-            Elf_W (Off) gh_file_offset = dynamic_va_to_file_offset (dyn->d_un.d_ptr, phdr, ehdr->e_phnum);
-            gnu_hash = (uint32_t *) ((char *) ei->image + gh_file_offset);
-            break;
-          }
+          gnu_hash_va = dyn->d_un.d_ptr;
+          break;
         default:
           break;
         }
     }
 
-  if (!symtab || !strtab || !strtab_size || (!hash && !gnu_hash))
+  if (!symtab_va || !strtab_va || !strtab_size || (!hash_va && !gnu_hash_va))
       return -UNW_ENOINFO;
 
-  if (elf_w (dynamic_symtab_count) (hash, gnu_hash, &sym_num) < 0)
+  /* The addresses come from the file as well.  Resolve each through the
+     PT_LOAD segments so that whatever it names is known to be in the image.  */
+  symtab = elf_w (dynamic_va_to_pointer) (ei, symtab_va, sizeof (*symtab),
+                                          phdr, ehdr->e_phnum, &symtab_size);
+  strtab = elf_w (dynamic_va_to_pointer) (ei, strtab_va, 1,
+                                          phdr, ehdr->e_phnum, &strtab_size);
+  if (hash_va)
+    hash = elf_w (dynamic_va_to_pointer) (ei, hash_va, 2 * sizeof (*hash),
+                                          phdr, ehdr->e_phnum, &hash_size);
+  if (gnu_hash_va)
+    gnu_hash = elf_w (dynamic_va_to_pointer) (ei, gnu_hash_va,
+                                              4 * sizeof (*gnu_hash),
+                                              phdr, ehdr->e_phnum,
+                                              &gnu_hash_size);
+
+  if (!symtab || !strtab || (!hash && !gnu_hash))
+      return -UNW_ENOINFO;
+
+  if (elf_w (dynamic_symtab_count) (hash, hash_size, gnu_hash, gnu_hash_size,
+                                    &sym_num) < 0)
+    return -UNW_ENOINFO;
+
+  /* The count comes from the hash table; keep the walk inside the segment
+     that holds the symbol table.  */
+  if (sym_num > symtab_size / sizeof (*symtab))
     return -UNW_ENOINFO;
 
   for (i = 0; i < sym_num; ++i)
@@ -500,7 +545,9 @@ elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase)
   unsigned long pagesize_alignment_mask = ~(unw_page_size - 1UL);
 
   ehdr = ei->image;
-  phdr = (Elf_W (Phdr) *) ((char *) ei->image + ehdr->e_phoff);
+  phdr = elf_w (program_header_table) (ei);
+  if (!phdr)
+    return offset;
 
   for (i = 0; i < ehdr->e_phnum; ++i)
     if (phdr[i].p_type == PT_LOAD && phdr[i].p_flags & PF_X)
@@ -886,9 +933,11 @@ elf_w (find_build_id_path) (const struct elf_image *ei, char *path, unsigned pat
   if (!elf_w (valid_object) (ei))
     return -1;
 
-  phdr = (Elf_W (Phdr) *) ((uint8_t *) ehdr + ehdr->e_phoff);
+  phdr = elf_w (program_header_table) (ei);
+  if (!phdr)
+    return -1;
 
-  for (i = 0; i < ehdr->e_phnum; ++i, phdr = (const Elf_W (Phdr) *) (((const uint8_t *) phdr) + ehdr->e_phentsize))
+  for (i = 0; i < ehdr->e_phnum; ++i, ++phdr)
     {
       const uint8_t *notes;
       const uint8_t *notes_end;

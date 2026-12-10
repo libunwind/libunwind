@@ -20,6 +20,29 @@ struct table_entry64
     int64_t fde_offset;
   };
 
+/* Size in bytes of the binary-search table that the .eh_frame_hdr field
+   FDE_COUNT describes, limited to the AVAIL bytes that hold the table.
+
+   FDE_COUNT comes from the object being unwound, so it can name more entries
+   than the segment carrying the table has room for, and multiplying it out
+   can wrap.  A well formed .eh_frame_hdr is followed by exactly FDE_COUNT
+   entries, so the limit only takes effect on a malformed one.  */
+static inline size_t
+eh_frame_hdr_table_size (uint64_t fde_count, size_t entry_size, size_t avail)
+{
+  uint64_t room = avail / entry_size;
+
+  if (fde_count > room)
+    {
+      Debug (1, "fde_count %llu exceeds the %llu entries that fit in %llu "
+             "bytes\n", (unsigned long long) fde_count,
+             (unsigned long long) room, (unsigned long long) avail);
+      fde_count = room;
+    }
+
+  return (size_t) fde_count * entry_size;
+}
+
 static inline const struct table_entry *
 lookup (const struct table_entry *table, size_t table_size, int32_t rel_ip)
 {
