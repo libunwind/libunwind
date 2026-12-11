@@ -40,11 +40,8 @@ elf_w (CD_get_proc_name) (struct UCD_info *ui, unw_addr_space_t as, unw_word_t i
   unsigned long segbase;
   int ret;
 
-  /* We're about to map an elf image.
-     The call will unmap memory it doesn't own, so just null it out and avoid
-     that. */
-  ui->edi.ei.image = NULL;
-  invalidate_edi (&ui->edi);
+  /* We're about to map an elf image. */
+  _UCD_invalidate_edi (ui);
   /* Used to be tdep_get_elf_image() in ptrace unwinding code */
   coredump_phdr_t *cphdr = _UCD_get_elf_image (ui, ip);
 
