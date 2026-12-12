@@ -199,6 +199,39 @@ intern_dyn_info (unw_addr_space_t as, unw_accessors_t *a,
   return ret;
 }
 
+/* Is FORMAT one that the rest of this file can read out of the target?
+
+   The format says how the remainder of the target's unw_dyn_info_t is laid
+   out, so it has to be checked before any of that remainder is used, even
+   when the caller does not want the unwind info and intern_dyn_info() is
+   skipped.
+
+   UNW_INFO_FORMAT_TABLE is the one that matters: u.ti.table_data is a
+   pointer into the unwinder's own address space.  intern_array() makes a
+   local copy of the target's table for unw_search_ia64_unwind_table(), which
+   searches that copy, but every other target lands in
+   dwarf_search_unwind_table(), which reads u.ti.table_data as the struct
+   unw_debug_frame_list that only the local .debug_frame reader builds and
+   takes the index and debug_frame pointers it dereferences out of it.  */
+static int
+format_is_supported (int32_t format)
+{
+  switch (format)
+    {
+    case UNW_INFO_FORMAT_DYNAMIC:
+    case UNW_INFO_FORMAT_REMOTE_TABLE:
+      return 1;
+
+#if UNW_TARGET_IA64
+    case UNW_INFO_FORMAT_TABLE:
+      return 1;
+#endif
+
+    default:
+      return 0;
+    }
+}
+
 HIDDEN int
 unwi_dyn_remote_find_proc_info (unw_addr_space_t as, unw_word_t ip,
                                 unw_proc_info_t *pi,
@@ -249,7 +282,8 @@ unwi_dyn_remote_find_proc_info (unw_addr_space_t as, unw_word_t ip,
               di->end_ip = end_ip;
 
               if (fetchw (as, a, &addr, &di->gp, arg) < 0
-                  || fetch32 (as, a, &addr, &di->format, arg) < 0)
+                  || fetch32 (as, a, &addr, &di->format, arg) < 0
+                  || !format_is_supported (di->format))
                 goto recheck;   /* only fail if generation # didn't change */
 
               addr += 4;        /* skip over padding */
