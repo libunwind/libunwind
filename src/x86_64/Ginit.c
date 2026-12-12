@@ -74,6 +74,17 @@ get_dyn_info_list_addr (unw_addr_space_t as UNUSED, unw_word_t *dyn_info_list_ad
 }
 
 
+/* Return whether the word at addr lies entirely within *uc.  */
+static inline bool
+in_uc (const ucontext_t *uc, unw_word_t addr)
+{
+  unw_word_t start = (unw_word_t) uc;
+
+  return uc != NULL
+         && addr >= start
+         && addr - start <= sizeof (*uc) - sizeof (unw_word_t);
+}
+
 static int
 access_mem (unw_addr_space_t as UNUSED, unw_word_t addr, unw_word_t *val, int write,
             void *arg)
@@ -85,8 +96,11 @@ access_mem (unw_addr_space_t as UNUSED, unw_word_t addr, unw_word_t *val, int wr
     }
   else
     {
-      /* validate address */
+      /* Validate the address, unless it lies within the caller's context:
+         register locations start out there and it is known to be
+         readable.  */
       if (unlikely (AS_ARG_GET_VALIDATE(arg))
+          && !in_uc (AS_ARG_GET_UC_PTR(arg), addr)
           && unlikely (!unw_address_is_valid (addr, sizeof (unw_word_t)))) {
         Debug (16, "mem[%016lx] -> invalid\n", addr);
         return -1;
