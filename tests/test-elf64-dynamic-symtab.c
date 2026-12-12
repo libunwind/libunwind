@@ -171,5 +171,14 @@ main (void)
 		   "symbol count past the loaded segment was accepted "
 		   "(ret %d, symbol \"%s\")", ret, buf);
 
+  /* The symbol's st_name reaches past the end of the string table, to a
+     decoy name that lies outside the image.  */
+  build_image (&ei);
+  sym[1].st_name = (Elf64_Word) (DECOY_STRTAB_OFF - STRTAB_OFF + 1);
+  ret = lookup (&ei, buf, sizeof (buf), &off);
+  UNW_TEST_ASSERT (ret == -UNW_ENOINFO,
+		   "symbol name outside the string table was accepted "
+		   "(ret %d, symbol \"%s\")", ret, buf);
+
   return UNW_TEST_EXIT_PASS;
 }
