@@ -1,0 +1,27 @@
+---
+Language: Cpp
+BasedOnStyle: GNU
+
+AlignArrayOfStructures: Left
+AlignTrailingComments:
+  Kind: Always
+SpacesBeforeTrailingComments: 2
+AlignConsecutiveAssignments: true
+AlignConsecutiveBitFields: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: true
+AlignEscapedNewlines: Left
+IndentPPDirectives: AfterHash
+ReflowComments: false
+SortIncludes: false
+AlignAfterOpenBracket: Align
+BinPackParameters: false
+ColumnLimit: 100
+
+TypenameMacros:
+  - ELF_W
+  - Elf_W
+  - elf_w
