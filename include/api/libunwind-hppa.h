@@ -124,8 +124,6 @@ typedef ucontext_t unw_tdep_context_t;
  ((unsigned) ((r) - UNW_HPPA_GR) >= 32 && (unsigned) ((r) - UNW_HPPA_FR) < 56)
 #endif
 
-#include "libunwind-dynamic.h"
-
 typedef struct
   {
     /* no PA-RISC-specific auxiliary proc-info */
@@ -133,6 +131,7 @@ typedef struct
   }
 unw_tdep_proc_info_t;
 
+#include "libunwind-dynamic.h"
 #include "libunwind-common.h"
 
 #define unw_tdep_getcontext             UNW_ARCH_OBJ (getcontext)

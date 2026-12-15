@@ -83,7 +83,7 @@ typedef _Unwind_Reason_Code (*_Unwind_ARM_Personality_Fn)
 /* _Unwind_VRS_Get / _Unwind_VRS_Set                                  */
 /* ------------------------------------------------------------------ */
 
-_Unwind_VRS_Result
+UNW_PUBLIC _Unwind_VRS_Result
 _Unwind_VRS_Get (struct _Unwind_Context *context,
                  _Unwind_VRS_RegClass    regclass,
                  uint32_t                regno,
@@ -103,7 +103,7 @@ _Unwind_VRS_Get (struct _Unwind_Context *context,
   return _UVRSR_NOT_IMPLEMENTED;
 }
 
-_Unwind_VRS_Result
+UNW_PUBLIC _Unwind_VRS_Result
 _Unwind_VRS_Set (struct _Unwind_Context *context,
                  _Unwind_VRS_RegClass    regclass,
                  uint32_t                regno,
@@ -130,7 +130,7 @@ _Unwind_VRS_Set (struct _Unwind_Context *context,
  * We expose the __libunwind_ aliases as standalone functions so that
  * check-namespace and ld.so symbol resolution work correctly.         */
 
-unsigned long
+UNW_PUBLIC unsigned long
 __libunwind_Unwind_GetGR (struct _Unwind_Context *context, int index)
 {
   uint32_t val = 0;
@@ -139,7 +139,7 @@ __libunwind_Unwind_GetGR (struct _Unwind_Context *context, int index)
   return (unsigned long)val;
 }
 
-void
+UNW_PUBLIC void
 __libunwind_Unwind_SetGR (struct _Unwind_Context *context, int index,
                           _Unwind_Word val)
 {
@@ -152,7 +152,7 @@ __libunwind_Unwind_SetGR (struct _Unwind_Context *context, int index,
 /* _Unwind_GetIP / _Unwind_SetIP / _Unwind_GetIPInfo                  */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Ptr
+UNW_PUBLIC _Unwind_Ptr
 _Unwind_GetIP (struct _Unwind_Context *context)
 {
   unw_word_t ip = 0;
@@ -160,7 +160,7 @@ _Unwind_GetIP (struct _Unwind_Context *context)
   return (_Unwind_Ptr)(ip & ~(unw_word_t)1);
 }
 
-void
+UNW_PUBLIC void
 _Unwind_SetIP (struct _Unwind_Context *context, _Unwind_Ptr new_value)
 {
   Debug (2, "SetIP: new_value=0x%lx\n", (unsigned long)new_value);
@@ -170,7 +170,7 @@ _Unwind_SetIP (struct _Unwind_Context *context, _Unwind_Ptr new_value)
 /* _Unwind_GetIPInfo is a macro in <unwind-arm-common.h>; provide a
  * standalone __libunwind_ symbol for check-namespace / ld.so.          */
 
-unsigned long
+UNW_PUBLIC unsigned long
 __libunwind_Unwind_GetIPInfo (struct _Unwind_Context *context,
                               int *ip_before_insn)
 {
@@ -179,16 +179,19 @@ __libunwind_Unwind_GetIPInfo (struct _Unwind_Context *context,
   return (unsigned long)_Unwind_GetIP (context);
 }
 
-_Unwind_Ptr __libunwind_Unwind_GetIP (struct _Unwind_Context *)
+UNW_PUBLIC _Unwind_Ptr
+__libunwind_Unwind_GetIP (struct _Unwind_Context *)
      ALIAS (_Unwind_GetIP);
-void __libunwind_Unwind_SetIP (struct _Unwind_Context *, _Unwind_Ptr)
+
+UNW_PUBLIC void
+__libunwind_Unwind_SetIP (struct _Unwind_Context *, _Unwind_Ptr)
      ALIAS (_Unwind_SetIP);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_GetCFA                                                      */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Word
+UNW_PUBLIC _Unwind_Word
 _Unwind_GetCFA (struct _Unwind_Context *context)
 {
   unw_word_t val = 0;
@@ -196,14 +199,15 @@ _Unwind_GetCFA (struct _Unwind_Context *context)
   return (_Unwind_Word)val;
 }
 
-_Unwind_Word __libunwind_Unwind_GetCFA (struct _Unwind_Context *)
+UNW_PUBLIC _Unwind_Word
+__libunwind_Unwind_GetCFA (struct _Unwind_Context *)
      ALIAS (_Unwind_GetCFA);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_GetRegionStart / _Unwind_GetLanguageSpecificData            */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Ptr
+UNW_PUBLIC _Unwind_Ptr
 _Unwind_GetRegionStart (struct _Unwind_Context *context)
 {
   unw_proc_info_t pi;
@@ -222,7 +226,7 @@ _Unwind_GetRegionStart (struct _Unwind_Context *context)
  *   ptr += ((*ptr >> 24) & 0xff) + 1;  // skip unwind-opcode words
  *   return ptr;       // → LSDA
  */
-void *
+UNW_PUBLIC void *
 _Unwind_GetLanguageSpecificData (struct _Unwind_Context *context)
 {
   /* Recover UCB pointer stored by personality in r12.  */
@@ -242,50 +246,57 @@ _Unwind_GetLanguageSpecificData (struct _Unwind_Context *context)
   return (void *)ptr;
 }
 
-_Unwind_Ptr __libunwind_Unwind_GetRegionStart (struct _Unwind_Context *)
+UNW_PUBLIC _Unwind_Ptr
+__libunwind_Unwind_GetRegionStart (struct _Unwind_Context *)
      ALIAS (_Unwind_GetRegionStart);
-void * __libunwind_Unwind_GetLanguageSpecificData (struct _Unwind_Context *)
+
+UNW_PUBLIC void *
+__libunwind_Unwind_GetLanguageSpecificData (struct _Unwind_Context *)
      ALIAS (_Unwind_GetLanguageSpecificData);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_GetDataRelBase / _Unwind_GetTextRelBase                    */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Ptr
+UNW_PUBLIC _Unwind_Ptr
 _Unwind_GetDataRelBase (struct _Unwind_Context *context UNUSED)
 {
   return 0;
 }
 
-_Unwind_Ptr
+UNW_PUBLIC _Unwind_Ptr
 _Unwind_GetTextRelBase (struct _Unwind_Context *context UNUSED)
 {
   return 0;
 }
 
-_Unwind_Ptr __libunwind_Unwind_GetDataRelBase (struct _Unwind_Context *)
+UNW_PUBLIC _Unwind_Ptr
+__libunwind_Unwind_GetDataRelBase (struct _Unwind_Context *)
      ALIAS (_Unwind_GetDataRelBase);
-_Unwind_Ptr __libunwind_Unwind_GetTextRelBase (struct _Unwind_Context *)
+
+UNW_PUBLIC _Unwind_Ptr
+__libunwind_Unwind_GetTextRelBase (struct _Unwind_Context *)
      ALIAS (_Unwind_GetTextRelBase);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_GetBSP                                                      */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Word
+UNW_PUBLIC _Unwind_Word
 _Unwind_GetBSP (struct _Unwind_Context *context UNUSED)
 {
   return 0;
 }
 
-_Unwind_Word __libunwind_Unwind_GetBSP (struct _Unwind_Context *)
+UNW_PUBLIC _Unwind_Word
+__libunwind_Unwind_GetBSP (struct _Unwind_Context *)
      ALIAS (_Unwind_GetBSP);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_DeleteException                                             */
 /* ------------------------------------------------------------------ */
 
-void
+UNW_PUBLIC void
 _Unwind_DeleteException (_Unwind_Exception *exception_object)
 {
   if (exception_object->exception_cleanup)
@@ -293,14 +304,15 @@ _Unwind_DeleteException (_Unwind_Exception *exception_object)
                                             exception_object);
 }
 
-void __libunwind_Unwind_DeleteException (_Unwind_Exception *)
+UNW_PUBLIC void
+__libunwind_Unwind_DeleteException (_Unwind_Exception *)
      ALIAS (_Unwind_DeleteException);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_FindEnclosingFunction                                       */
 /* ------------------------------------------------------------------ */
 
-void *
+UNW_PUBLIC void *
 _Unwind_FindEnclosingFunction (void *pc)
 {
   unw_proc_info_t pi;
@@ -311,14 +323,15 @@ _Unwind_FindEnclosingFunction (void *pc)
   return (void *)(uintptr_t)pi.start_ip;
 }
 
-void * __libunwind_Unwind_FindEnclosingFunction (void *)
+UNW_PUBLIC void *
+__libunwind_Unwind_FindEnclosingFunction (void *)
      ALIAS (_Unwind_FindEnclosingFunction);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_Backtrace                                                   */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 _Unwind_Backtrace (_Unwind_Trace_Fn trace, void *trace_argument)
 {
   struct _Unwind_Context context;
@@ -340,7 +353,8 @@ _Unwind_Backtrace (_Unwind_Trace_Fn trace, void *trace_argument)
     }
 }
 
-_Unwind_Reason_Code __libunwind_Unwind_Backtrace (_Unwind_Trace_Fn, void *)
+UNW_PUBLIC _Unwind_Reason_Code
+__libunwind_Unwind_Backtrace (_Unwind_Trace_Fn, void *)
      ALIAS (_Unwind_Backtrace);
 
 /* ------------------------------------------------------------------ */
@@ -476,7 +490,7 @@ arm_phase2 (_Unwind_Control_Block *ucbp, struct _Unwind_Context *context,
 /* _Unwind_RaiseException                                              */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 _Unwind_RaiseException (_Unwind_Control_Block *ucbp)
 {
   struct _Unwind_Context context;
@@ -545,7 +559,7 @@ _Unwind_RaiseException (_Unwind_Control_Block *ucbp)
   __builtin_unreachable ();
 }
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 __libunwind_Unwind_RaiseException (_Unwind_Control_Block *)
      ALIAS (_Unwind_RaiseException);
 
@@ -553,7 +567,7 @@ __libunwind_Unwind_RaiseException (_Unwind_Control_Block *)
 /* _Unwind_Resume                                                      */
 /* ------------------------------------------------------------------ */
 
-void __attribute__((noreturn))
+UNW_PUBLIC void __attribute__((noreturn))
 _Unwind_Resume (_Unwind_Control_Block *ucbp)
 {
   Debug (1, "(ucbp=%p)\n", ucbp);
@@ -586,14 +600,15 @@ _Unwind_Resume (_Unwind_Control_Block *ucbp)
   arm_phase2 (ucbp, &context, 0 /* step_first=false */);
 }
 
-void __attribute__((noreturn)) __libunwind_Unwind_Resume (_Unwind_Control_Block *)
+UNW_PUBLIC void __attribute__((noreturn))
+__libunwind_Unwind_Resume (_Unwind_Control_Block *)
      ALIAS (_Unwind_Resume);
 
 /* ------------------------------------------------------------------ */
 /* _Unwind_Resume_or_Rethrow                                           */
 /* ------------------------------------------------------------------ */
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 _Unwind_Resume_or_Rethrow (_Unwind_Control_Block *ucbp)
 {
   /* If a phase-2 snapshot exists (reserved4 != 0), continue that unwind.
@@ -606,7 +621,7 @@ _Unwind_Resume_or_Rethrow (_Unwind_Control_Block *ucbp)
   return _Unwind_RaiseException (ucbp);
 }
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 __libunwind_Unwind_Resume_or_Rethrow (_Unwind_Control_Block *)
      ALIAS (_Unwind_Resume_or_Rethrow);
 
@@ -620,14 +635,14 @@ __libunwind_Unwind_Resume_or_Rethrow (_Unwind_Control_Block *)
    landing pads via _Unwind_Resume.  Return _URC_FAILURE so that callers
    (e.g. pthread_cancel) fail visibly rather than silently misbehave.
    This matches GCC libgcc's own ARM EHABI stub.  */
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 _Unwind_ForcedUnwind (_Unwind_Control_Block *ucbp UNUSED,
                       _Unwind_Stop_Fn stop UNUSED, void *stop_parameter UNUSED)
 {
   return _URC_FAILURE;
 }
 
-_Unwind_Reason_Code
+UNW_PUBLIC _Unwind_Reason_Code
 __libunwind_Unwind_ForcedUnwind (_Unwind_Control_Block *,
-                                  _Unwind_Stop_Fn, void *)
+                                 _Unwind_Stop_Fn, void *)
      ALIAS (_Unwind_ForcedUnwind);

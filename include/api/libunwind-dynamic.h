@@ -56,8 +56,12 @@ the following rules should be followed in declaring these structures:
 
  (4) Don't declare members with enumeration types.  Declare them as
      int32_t instead.  */
+#ifndef unw_include_api_libdynamic_unwind_h
+#define unw_include_api_libdynamic_unwind_h
 
 #include <stddef.h>
+
+#include "libunwind-common.h"
 
 typedef enum
   {
@@ -172,11 +176,11 @@ unw_dyn_info_list_t;
 
 /* Register the unwind info for a single procedure.
    This routine is NOT signal-safe.  */
-extern void _U_dyn_register (unw_dyn_info_t *);
+UNW_PUBLIC void _U_dyn_register (unw_dyn_info_t *);
 
 /* Cancel the unwind info for a single procedure.
    This routine is NOT signal-safe.  */
-extern void _U_dyn_cancel (unw_dyn_info_t *);
+UNW_PUBLIC void _U_dyn_cancel (unw_dyn_info_t *);
 
 
 /* Convenience routines.  */
@@ -217,3 +221,5 @@ extern void _U_dyn_cancel (unw_dyn_info_t *);
    IA-64, that's p0 (0), on non-predicated architectures, the value is
    ignored.  */
 #define _U_QP_TRUE      _U_TDEP_QP_TRUE
+
+#endif /* unw_include_api_libdynamic_unwind_h */

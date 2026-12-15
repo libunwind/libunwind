@@ -142,8 +142,6 @@ unw_tdep_save_loc_t;
    MIPS.  */
 typedef ucontext_t unw_tdep_context_t;
 
-#include "libunwind-dynamic.h"
-
 typedef struct
   {
     /* no mips-specific auxiliary proc-info */
@@ -151,6 +149,7 @@ typedef struct
   }
 unw_tdep_proc_info_t;
 
+#include "libunwind-dynamic.h"
 #include "libunwind-common.h"
 
 /* There is no getcontext() on MIPS.  Use a stub version which only saves GP
@@ -159,7 +158,7 @@ unw_tdep_proc_info_t;
 extern int UNW_ARCH_OBJ(getcontext) (ucontext_t *uc);
 
 #define unw_tdep_is_fpreg               UNW_ARCH_OBJ(is_fpreg)
-extern int unw_tdep_is_fpreg (int);
+UNW_PUBLIC int unw_tdep_is_fpreg (int);
 
 /* On MIPS, GP ($28) is set up in each function's prologue from $25 (t9).
    When getcontext is called across a shared library boundary with lazy PLT

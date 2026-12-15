@@ -233,8 +233,6 @@ typedef ucontext_t unw_tdep_context_t __attribute__((aligned(16)));
 #define unw_tdep_getcontext(uc)         getcontext (uc)
 #endif
 
-#include "libunwind-dynamic.h"
-
 typedef struct
   {
     /* no ppc32-specific auxiliary proc-info */
@@ -242,10 +240,11 @@ typedef struct
   }
 unw_tdep_proc_info_t;
 
+#include "libunwind-dynamic.h"
 #include "libunwind-common.h"
 
 #define unw_tdep_is_fpreg               UNW_ARCH_OBJ(is_fpreg)
-extern int unw_tdep_is_fpreg (int);
+UNW_PUBLIC int unw_tdep_is_fpreg (int);
 
 #if defined(__cplusplus) || defined(c_plusplus)
 }

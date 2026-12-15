@@ -142,4 +142,26 @@ _Unwind_Phase2 (struct _Unwind_Exception *exception_object,
   return _URC_FATAL_PHASE2_ERROR;       /* shouldn't be reached */
 }
 
+/*
+ * These functions should not be public but the cat is already out of the bag.
+ */
+UNW_PUBLIC _Unwind_Reason_Code __libunwind_Unwind_Backtrace (_Unwind_Trace_Fn, void *);
+UNW_PUBLIC void                __libunwind_Unwind_DeleteException (struct _Unwind_Exception *);
+UNW_PUBLIC void               *__libunwind_Unwind_FindEnclosingFunction (void *);
+UNW_PUBLIC _Unwind_Reason_Code __libunwind_Unwind_ForcedUnwind (struct _Unwind_Exception *, _Unwind_Stop_Fn, void *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetBSP (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetCFA (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetDataRelBase (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetGR (struct _Unwind_Context *, int);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetIP (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetIPInfo (struct _Unwind_Context *, int *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetLanguageSpecificData (struct _Unwind_Context*);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetRegionStart (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       __libunwind_Unwind_GetTextRelBase (struct _Unwind_Context *);
+UNW_PUBLIC _Unwind_Reason_Code __libunwind_Unwind_RaiseException (struct _Unwind_Exception *);
+UNW_PUBLIC void                __libunwind_Unwind_Resume (struct _Unwind_Exception *);
+UNW_PUBLIC _Unwind_Reason_Code __libunwind_Unwind_Resume_or_Rethrow (struct _Unwind_Exception *);
+UNW_PUBLIC void                __libunwind_Unwind_SetGR (struct _Unwind_Context *, int, unsigned long);
+UNW_PUBLIC void                __libunwind_Unwind_SetIP (struct _Unwind_Context *, unsigned long);
+
 #endif /* unwind_internal_h */

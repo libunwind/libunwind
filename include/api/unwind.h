@@ -30,6 +30,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include <stdint.h>
 #include <stdalign.h>
 
+/*
+ * Compiler-specific ways to mark the public API as public.
+ */
+#if !defined(UNW_PUBLIC)
+#  if defined(_WIN32)
+#    define UNW_PUBLIC __declspec (dllexport)
+#  elif defined(__GNUC__) || defined(__clang__)
+#    define UNW_PUBLIC __attribute__ ((visibility ("default")))
+#  else
+#    define UNW_PUBLIC
+#  endif
+#endif /* !defined(UNW_PUBLIC) */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -83,18 +96,19 @@ struct _Unwind_Exception
     unsigned long private_2;
   };
 
-extern _Unwind_Reason_Code _Unwind_RaiseException (struct _Unwind_Exception *);
-extern _Unwind_Reason_Code _Unwind_ForcedUnwind (struct _Unwind_Exception *,
-                                                 _Unwind_Stop_Fn, void *);
-extern void _Unwind_Resume (struct _Unwind_Exception *);
-extern void _Unwind_DeleteException (struct _Unwind_Exception *);
-extern unsigned long _Unwind_GetGR (struct _Unwind_Context *, int);
-extern void _Unwind_SetGR (struct _Unwind_Context *, int, unsigned long);
-extern unsigned long _Unwind_GetIP (struct _Unwind_Context *);
-extern unsigned long _Unwind_GetIPInfo (struct _Unwind_Context *, int *);
-extern void _Unwind_SetIP (struct _Unwind_Context *, unsigned long);
-extern unsigned long _Unwind_GetLanguageSpecificData (struct _Unwind_Context*);
-extern unsigned long _Unwind_GetRegionStart (struct _Unwind_Context *);
+UNW_PUBLIC _Unwind_Reason_Code _Unwind_RaiseException (struct _Unwind_Exception *);
+UNW_PUBLIC _Unwind_Reason_Code _Unwind_ForcedUnwind (struct _Unwind_Exception *,
+                                                     _Unwind_Stop_Fn,
+                                                     void *);
+UNW_PUBLIC void                _Unwind_Resume (struct _Unwind_Exception *);
+UNW_PUBLIC void                _Unwind_DeleteException (struct _Unwind_Exception *);
+UNW_PUBLIC unsigned long       _Unwind_GetGR (struct _Unwind_Context *, int);
+UNW_PUBLIC void                _Unwind_SetGR (struct _Unwind_Context *, int, unsigned long);
+UNW_PUBLIC unsigned long       _Unwind_GetIP (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       _Unwind_GetIPInfo (struct _Unwind_Context *, int *);
+UNW_PUBLIC void                _Unwind_SetIP (struct _Unwind_Context *, unsigned long);
+UNW_PUBLIC unsigned long       _Unwind_GetLanguageSpecificData (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long       _Unwind_GetRegionStart (struct _Unwind_Context *);
 
 #ifdef _GNU_SOURCE
 
@@ -110,22 +124,21 @@ typedef _Unwind_Reason_Code (*_Unwind_Trace_Fn) (struct _Unwind_Context *,
 /* If the unwind was initiated due to a forced unwind, resume that
    operation, else re-raise the exception.  This is used by
    __cxa_rethrow().  */
-extern _Unwind_Reason_Code
-          _Unwind_Resume_or_Rethrow (struct _Unwind_Exception *);
+UNW_PUBLIC _Unwind_Reason_Code _Unwind_Resume_or_Rethrow (struct _Unwind_Exception *);
 
 /* See http://gcc.gnu.org/ml/gcc-patches/2003-09/msg00154.html for why
    _Unwind_GetBSP() exists.  */
-extern unsigned long _Unwind_GetBSP (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long _Unwind_GetBSP (struct _Unwind_Context *);
 
 /* Return the "canonical frame address" for the given context.
    This is used by NPTL... */
-extern unsigned long _Unwind_GetCFA (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long _Unwind_GetCFA (struct _Unwind_Context *);
 
 /* Return the base-address for data references.  */
-extern unsigned long _Unwind_GetDataRelBase (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long _Unwind_GetDataRelBase (struct _Unwind_Context *);
 
 /* Return the base-address for text references.  */
-extern unsigned long _Unwind_GetTextRelBase (struct _Unwind_Context *);
+UNW_PUBLIC unsigned long _Unwind_GetTextRelBase (struct _Unwind_Context *);
 
 /* Call _Unwind_Trace_Fn once for each stack-frame, without doing any
    cleanup.  The first frame for which the callback is invoked is the
@@ -133,7 +146,7 @@ extern unsigned long _Unwind_GetTextRelBase (struct _Unwind_Context *);
    returns _URC_END_OF_STACK when the backtrace stopped due to
    reaching the end of the call-chain or _URC_FATAL_PHASE1_ERROR if it
    stops for any other reason.  */
-extern _Unwind_Reason_Code _Unwind_Backtrace (_Unwind_Trace_Fn, void *);
+UNW_PUBLIC _Unwind_Reason_Code _Unwind_Backtrace (_Unwind_Trace_Fn, void *);
 
 /* Find the start-address of the procedure containing the specified IP
    or NULL if it cannot be found (e.g., because the function has no
@@ -141,7 +154,7 @@ extern _Unwind_Reason_Code _Unwind_Backtrace (_Unwind_Trace_Fn, void *);
    correspondence between source-level functions and procedures: some
    functions don't have unwind-info and others are split into multiple
    procedures.  */
-extern void *_Unwind_FindEnclosingFunction (void *);
+UNW_PUBLIC void *_Unwind_FindEnclosingFunction (void *);
 
 /* See also Linux Standard Base Spec:
     http://www.linuxbase.org/spec/refspecs/LSB_1.3.0/gLSB/gLSB/libgcc-s.html */

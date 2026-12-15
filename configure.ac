@@ -580,7 +580,7 @@ AC_COMPILE_IFELSE([AC_LANG_PROGRAM(
     [intel_compiler=no])
 AC_MSG_RESULT([$intel_compiler])
 if test x$GCC = xyes -a x$intel_compiler != xyes; then
-    AC_SUBST([UNW_EXTRA_CFLAGS],["-fexceptions -Wall -Wsign-compare"])
+    AC_SUBST([UNW_EXTRA_CFLAGS],["-fvisibility=hidden -fexceptions -Wall -Wsign-compare"])
 fi
 
 # Workaround for code generation bug in certain GCC versions for aarch64+sve

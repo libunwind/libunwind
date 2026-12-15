@@ -387,7 +387,7 @@ static inline unw_word_t unw_page_start(unw_word_t addr)
 #define mi_init         UNWI_ARCH_OBJ(mi_init)
 
 extern void mi_init (void);     /* machine-independent initializations */
-extern unw_word_t _U_dyn_info_list_addr (void);
+UNW_PUBLIC extern unw_word_t _U_dyn_info_list_addr (void);
 
 /* This is needed/used by ELF targets only.  */
 

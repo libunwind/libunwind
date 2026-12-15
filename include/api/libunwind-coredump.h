@@ -37,34 +37,35 @@ extern "C" {
 
 struct UCD_info;
 
-extern struct UCD_info *_UCD_create(const char *filename);
-extern void _UCD_destroy(struct UCD_info *);
+UNW_PUBLIC struct UCD_info *_UCD_create(const char *filename);
+UNW_PUBLIC void _UCD_destroy(struct UCD_info *);
 
-extern int _UCD_get_num_threads(struct UCD_info *);
-extern void _UCD_select_thread(struct UCD_info *, int);
-extern pid_t _UCD_get_pid(struct UCD_info *);
-extern int _UCD_get_cursig(struct UCD_info *);
+UNW_PUBLIC int _UCD_get_num_threads(struct UCD_info *);
+UNW_PUBLIC void _UCD_select_thread(struct UCD_info *, int);
+UNW_PUBLIC pid_t _UCD_get_pid(struct UCD_info *);
+UNW_PUBLIC int _UCD_get_cursig(struct UCD_info *);
 
-extern int _UCD_add_backing_file_at_vaddr (struct UCD_info *, unsigned long,
+UNW_PUBLIC int _UCD_add_backing_file_at_vaddr (struct UCD_info *, unsigned long,
                                            unsigned long, const char *);
 
-extern int _UCD_find_proc_info (unw_addr_space_t, unw_word_t,
+UNW_PUBLIC int _UCD_find_proc_info (unw_addr_space_t, unw_word_t,
                                 unw_proc_info_t *, int, void *);
-extern void _UCD_put_unwind_info (unw_addr_space_t, unw_proc_info_t *, void *);
-extern int _UCD_get_dyn_info_list_addr (unw_addr_space_t, unw_word_t *,
+UNW_PUBLIC void _UCD_put_unwind_info (unw_addr_space_t, unw_proc_info_t *, void *);
+UNW_PUBLIC int _UCD_get_dyn_info_list_addr (unw_addr_space_t, unw_word_t *,
                                         void *);
-extern int _UCD_access_mem (unw_addr_space_t, unw_word_t, unw_word_t *, int,
+UNW_PUBLIC int _UCD_access_mem (unw_addr_space_t, unw_word_t, unw_word_t *, int,
                             void *);
-extern int _UCD_access_reg (unw_addr_space_t, unw_regnum_t, unw_word_t *,
+UNW_PUBLIC int _UCD_access_reg (unw_addr_space_t, unw_regnum_t, unw_word_t *,
                             int, void *);
-extern int _UCD_access_fpreg (unw_addr_space_t, unw_regnum_t, unw_fpreg_t *,
+UNW_PUBLIC int _UCD_access_fpreg (unw_addr_space_t, unw_regnum_t, unw_fpreg_t *,
                               int, void *);
-extern int _UCD_get_proc_name (unw_addr_space_t, unw_word_t, char *, size_t,
+UNW_PUBLIC int _UCD_get_proc_name (unw_addr_space_t, unw_word_t, char *, size_t,
                                unw_word_t *, void *);
-extern int _UCD_get_elf_filename (unw_addr_space_t, unw_word_t, char *, size_t,
+UNW_PUBLIC int _UCD_get_elf_filename (unw_addr_space_t, unw_word_t, char *, size_t,
                                   unw_word_t *, void *);
-extern int _UCD_resume (unw_addr_space_t, unw_cursor_t *, void *);
-extern unw_accessors_t _UCD_accessors;
+UNW_PUBLIC int _UCD_resume (unw_addr_space_t, unw_cursor_t *, void *);
+
+UNW_PUBLIC extern unw_accessors_t _UCD_accessors;
 
 
 #if defined(__cplusplus) || defined(c_plusplus)
