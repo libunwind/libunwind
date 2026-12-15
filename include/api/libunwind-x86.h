@@ -172,8 +172,6 @@ unw_tdep_save_loc_t;
 /* On x86, we can directly use ucontext_t as the unwind context.  */
 typedef ucontext_t unw_tdep_context_t;
 
-#include "libunwind-dynamic.h"
-
 typedef struct
   {
     /* no x86-specific auxiliary proc-info */
@@ -181,13 +179,14 @@ typedef struct
   }
 unw_tdep_proc_info_t;
 
+#include "libunwind-dynamic.h"
 #include "libunwind-common.h"
 
 #define unw_tdep_getcontext             UNW_ARCH_OBJ(getcontext)
 extern int unw_tdep_getcontext (unw_tdep_context_t *);
 
 #define unw_tdep_is_fpreg               UNW_ARCH_OBJ(is_fpreg)
-extern int unw_tdep_is_fpreg (int);
+UNW_PUBLIC int unw_tdep_is_fpreg (int);
 
 #if defined(__cplusplus) || defined(c_plusplus)
 }

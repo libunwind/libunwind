@@ -275,7 +275,7 @@ typedef ucontext_t unw_tdep_context_t;
   (int)unw_base; })
 #define unw_tdep_is_fpreg		UNW_ARCH_OBJ(is_fpreg)
 
-extern int unw_tdep_is_fpreg (int);
+UNW_PUBLIC int unw_tdep_is_fpreg (int);
 
 #if defined(__cplusplus) || defined(c_plusplus)
 }

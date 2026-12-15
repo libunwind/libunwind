@@ -1,6 +1,6 @@
 #include <libunwind.h>
 
-unw_word_t
+UNW_PUBLIC unw_word_t
 _ReadULEB (unsigned char **dpp)
 {
   unsigned shift = 0;

@@ -169,7 +169,7 @@ unw_tdep_proc_info_t;
 #define unw_tdep_is_fpreg               UNW_ARCH_OBJ(is_fpreg)
 
 extern int UNW_ARCH_OBJ(getcontext) (unw_tdep_context_t *);
-extern int unw_tdep_is_fpreg (int);
+UNW_PUBLIC int unw_tdep_is_fpreg (int);
 
 /* On Alpha, GP ($29) is set up in each function's prologue from the
    procedure value register ($27/t12).  When _Ualpha_getcontext is called
