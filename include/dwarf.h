@@ -429,19 +429,23 @@ extern int dwarf_find_proc_info (unw_addr_space_t as, unw_word_t ip,
                                  unw_proc_info_t *pi,
                                  int need_unwind_info, void *arg);
 #endif /* !UNW_REMOTE_ONLY */
-extern int dwarf_find_debug_frame (int found, unw_dyn_info_t *di_debug,
-                                   unw_word_t ip, unw_word_t segbase,
-                                   const char* obj_name, unw_word_t start,
-                                   unw_word_t end);
-extern int dwarf_search_unwind_table (unw_addr_space_t as,
-                                      unw_word_t ip,
-                                      unw_dyn_info_t *di,
-                                      unw_proc_info_t *pi,
-                                      int need_unwind_info, void *arg);
 
-extern int dwarf_find_unwind_table (struct elf_dyn_info *edi, unw_addr_space_t as,
-                                    const char *path, unw_word_t segbase, unw_word_t mapoff,
-                                    unw_word_t ip);
+#if defined(CONFIG_DEBUG_FRAME)
+UNW_PUBLIC int dwarf_find_debug_frame (int found, unw_dyn_info_t *di_debug,
+                                       unw_word_t ip, unw_word_t segbase,
+                                       const char* obj_name, unw_word_t start,
+                                       unw_word_t end);
+#endif /* defined(CONFIG_DEBUG_FRAME) */
+
+UNW_PUBLIC int dwarf_search_unwind_table (unw_addr_space_t as,
+                                          unw_word_t ip,
+                                          unw_dyn_info_t *di,
+                                          unw_proc_info_t *pi,
+                                          int need_unwind_info, void *arg);
+
+UNW_PUBLIC int dwarf_find_unwind_table (struct elf_dyn_info *edi, unw_addr_space_t as,
+                                        const char *path, unw_word_t segbase, unw_word_t mapoff,
+                                        unw_word_t ip);
 extern void dwarf_put_unwind_info (unw_addr_space_t as,
                                    unw_proc_info_t *pi, void *arg);
 extern int dwarf_eval_expr (struct dwarf_cursor *c, unw_addr_space_t expr_as,

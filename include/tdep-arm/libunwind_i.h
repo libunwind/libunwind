@@ -319,15 +319,15 @@ extern int arm_find_proc_info2 (unw_addr_space_t as, unw_word_t ip,
                                 void *arg, int methods);
 extern void arm_put_unwind_info (unw_addr_space_t as,
                                   unw_proc_info_t *pi, void *arg);
-extern int tdep_search_unwind_table (unw_addr_space_t as, unw_word_t ip,
+UNW_PUBLIC int tdep_search_unwind_table (unw_addr_space_t as, unw_word_t ip,
                                      unw_dyn_info_t *di, unw_proc_info_t *pi,
                                      int need_unwind_info, void *arg);
 extern void *tdep_uc_addr (unw_tdep_context_t *uc, int reg);
-extern int tdep_get_elf_image (unw_addr_space_t as, struct elf_image *ei, pid_t pid, unw_word_t ip,
+UNW_PUBLIC int tdep_get_elf_image (unw_addr_space_t as, struct elf_image *ei, pid_t pid, unw_word_t ip,
                                unsigned long *segbase, unsigned long *mapoff,
                                char *path, size_t pathlen,
                                void *arg);
-extern void tdep_get_exe_image_path (char *path);
+UNW_PUBLIC void tdep_get_exe_image_path (char *path);
 extern int tdep_access_reg (struct cursor *c, unw_regnum_t reg,
                             unw_word_t *valp, int write);
 extern int tdep_access_fpreg (struct cursor *c, unw_regnum_t reg,
@@ -343,8 +343,9 @@ extern void tdep_stash_frame (struct dwarf_cursor *c,
 #define UNW_ARM_METHOD_EXIDX        0x04
 #define UNW_ARM_METHOD_LR           0x08
 
+/* Make this interal-only symbol public for unit tests. */
 #define unwi_unwind_method   UNW_OBJ(unwind_method)
-extern int unwi_unwind_method;
+UNW_PUBLIC extern int unwi_unwind_method;
 
 #define UNW_TRY_METHOD(x)   (unwi_unwind_method & x)
 

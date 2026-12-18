@@ -121,7 +121,7 @@ unw_backtrace2 (void **buffer, int size, unw_context_t* uc2, int flag)
 }
 
 #ifdef CONFIG_WEAK_BACKTRACE
-extern int backtrace (void **buffer, int size)
+UNW_PUBLIC int backtrace (void **buffer, int size)
   WEAK ALIAS(unw_backtrace);
 #endif
 
