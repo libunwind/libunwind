@@ -114,7 +114,27 @@ struct UCD_info
     int                     n_threads;
     struct UCD_thread_info *threads;
     struct elf_dyn_info     edi;
+    int                     edi_image_borrowed; /* bool: edi.ei.image is owned
+                                                   by ucd_file_table */
   };
+
+
+/**
+ * Release the ELF image held in the unwind-coredump context.
+ *
+ * CD_elf_map_image() either maps a piece of the core file, which the context
+ * then owns, or borrows the mapping the backing-file table keeps for a file.
+ * The table hands the same mapping out again and unmaps it in
+ * ucd_file_table_dispose(), so a borrowed image must not be unmapped here.
+ */
+static inline void
+_UCD_invalidate_edi (struct UCD_info *ui)
+{
+  if (ui->edi_image_borrowed)
+    ui->edi.ei.image = NULL;
+  invalidate_edi (&ui->edi);
+  ui->edi_image_borrowed = 0;
+}
 
 
 typedef int (*note_visitor_t)(uint32_t, uint32_t, uint32_t, char *, uint8_t *, void *);
