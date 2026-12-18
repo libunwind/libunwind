@@ -5,8 +5,8 @@ cmake_minimum_required(VERSION 3.16.1)
 set(CMAKE_C_STANDARD 11)
 
 set(PKG_MAJOR "1")
-set(PKG_MINOR "6")
-set(PKG_EXTRA "-rc2")
+set(PKG_MINOR "8")
+set(PKG_EXTRA "4-rc1")
 set(PACKAGE_STRING "libunwind")
 set(PACKAGE_BUGREPORT "")
 
