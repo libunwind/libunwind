@@ -52,6 +52,16 @@ if host_machine.system() != 'windows'
     test(_exe.name(), _exe, env: _env)
 
     _exe = executable(
+        'test-dyn-remote-format',
+        'test-dyn-remote-format.c',
+        link_with: libunwind_generic_lib,
+        include_directories: _inc,
+        dependencies: [libc_deps],
+        override_options: _opts,
+    )
+    test(_exe.name(), _exe, env: _env)
+
+    _exe = executable(
         'test-strerror',
         'test-strerror.c',
         link_with: libunwind_generic_lib,
