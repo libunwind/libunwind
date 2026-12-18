@@ -1589,6 +1589,8 @@ endif
 # needs updating.
 .PRECIOUS: $(lib_LTLIBRARIES:.la=.abi)
 
+CLEANFILES = $(lib_LTLIBRARIES:.la=.abi) $(lib_LTLIBRARIES:.la=.abidiff)
+
 abi-check: $(lib_LTLIBRARIES:.la=.abidiff)
 
 check-local: abi-check
