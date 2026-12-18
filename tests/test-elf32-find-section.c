@@ -8,12 +8,15 @@
 
 #include "elf32.h"
 
-/* A section header's sh_offset and sh_size come from the file being
-   unwound, so find_section() has to confirm that a section really lies
-   inside the mapped image before handing its header back.  The image here
-   is placed after a 64-byte guard area holding a decoy string table, so a
-   section offset that wraps resolves to readable memory outside the image
-   and the checks below stay deterministic.  */
+/* A section header's sh_offset, sh_size and sh_name all come from the file
+   being unwound, so find_section() has to confirm that a section really lies
+   inside the mapped image, and that its name really lies inside the string
+   table, before handing its header back.  The image here sits between two
+   guard areas: a 64-byte one before it holding a decoy string table, so a
+   section offset that wraps resolves to readable memory outside the image,
+   and a 32-byte one after it holding a decoy section name, so a name offset
+   past the end of the string table does too.  Both keep the checks below
+   deterministic.  */
 
 #define GUARD_LEN     64
 #define SHSTRTAB_OFF  64
@@ -23,10 +26,11 @@
 #define SHTAB_OFF     104
 #define NUM_SECTIONS  3
 #define IMAGE_LEN     (SHTAB_OFF + NUM_SECTIONS * sizeof (Elf32_Shdr))
+#define TRAIL_LEN     32
 
 static union
   {
-    char bytes[GUARD_LEN + IMAGE_LEN];
+    char bytes[GUARD_LEN + IMAGE_LEN + TRAIL_LEN];
     Elf32_Ehdr align;
   }
 backing;
@@ -72,6 +76,9 @@ build_image (struct elf_image *ei)
   shdr[2].sh_offset = FRAME_OFF;
   shdr[2].sh_size = FRAME_LEN;
 
+  /* The decoy section name in the guard area after the image.  */
+  memcpy (IMAGE + IMAGE_LEN, ".debug_frame", 13);
+
   ei->image = IMAGE;
   ei->size = IMAGE_LEN;
   return shdr;
@@ -116,6 +123,22 @@ main (void)
   found = _Uelf32_find_section (&ei, ".debug_frame");
   UNW_TEST_ASSERT (found == NULL, "%s",
 		   "string table index past the section table was accepted");
+
+  /* A section name offset past the end of .shstrtab, naming the decoy in
+     the guard area that follows the image.  */
+  shdr = build_image (&ei);
+  shdr[2].sh_name = (Elf32_Word) (IMAGE_LEN - SHSTRTAB_OFF);
+  found = _Uelf32_find_section (&ei, ".debug_frame");
+  UNW_TEST_ASSERT (found == NULL, "%s",
+		   "section name outside the string table was accepted");
+
+  /* A .shstrtab whose last name runs to the end of the section without a
+     terminator.  */
+  shdr = build_image (&ei);
+  shdr[1].sh_size = SHSTRTAB_LEN - 1;
+  found = _Uelf32_find_section (&ei, ".debug_frame");
+  UNW_TEST_ASSERT (found == NULL, "%s",
+		   "section name unterminated inside the string table was accepted");
 
   return UNW_TEST_EXIT_PASS;
 }
