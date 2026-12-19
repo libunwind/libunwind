@@ -279,6 +279,16 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'test-dwarf-expr-branch',
+            'test-dwarf-expr-branch.c',
+            link_with: libunwind_internal_local_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     endif
 
     # x86_64 and s390x only validate memory addresses while unwinding when
