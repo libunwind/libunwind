@@ -173,7 +173,7 @@ arm_exidx_insn_read (struct arm_exidx_insn_reader *insns)
  * arm_exidx_apply_cmd that applies the command onto the dwarf_cursor.
  */
 HIDDEN int
-arm_exidx_decode (const uint8_t *buf, uint8_t len, struct dwarf_cursor *c)
+arm_exidx_decode (const uint8_t *buf, int len, struct dwarf_cursor *c)
 {
   assert(buf != NULL);
   assert(len > 0);
