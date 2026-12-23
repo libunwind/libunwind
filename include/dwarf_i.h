@@ -6,6 +6,8 @@
    because otherwise they'd generate unresolved references when the
    files are compiled with inlining disabled.  */
 
+#include <limits.h>
+
 #include "dwarf.h"
 #include "libunwind_i.h"
 
@@ -288,60 +290,277 @@ dwarf_readw (unw_addr_space_t as, unw_accessors_t *a, unw_word_t *addr,
     }
 }
 
-/* Read an unsigned "little-endian base 128" value.  See Chapter 7.6
-   of DWARF spec v3.  */
-
+/**
+ * Read an unsigned "little-endian base 128" value.
+ *
+ * @param[in]      as   The libunwind address space sourcing data to be
+ *                      interpreted.
+ * @param[in]      a    The accessor functions for the address space.
+ * @param[in, out] addr Pointer to the location of the source of the byte
+ *                      stream to interpret as a uleb128-encoded integer.
+ *                      On function return, the location in `addr` is updated
+ *                      to point to one past the last byte read.
+ * @param[out]     valp Pointer to the destination of the interpreted value. On
+ *                      error this value remains unchanged.
+ * @param[in]      arg  Caller-defined data passed through to accessor
+ *                      functions when called.
+ *
+ * @return UNW_ESUCCESS Normal successful completion.
+ * @return otherwise    An error was encountered. Usually <0.
+ *
+ * This function reads a stream of source bytes from address space `as` and
+ * interprets them as a variable-length unsigned little-endian integral value.
+ *
+ * Failure modes include read errors, malformed byte streams, and potential
+ * integer overflow. Since the destination is either a 32-bit or a 64-bit unsigned
+ * integer (depending on the the target architecture) and the DWARF specification
+ * allowes up to a 128-bit value (or, theoretically, more) valid conforming input
+ * could cause overflows but in the practical case this will never happen.
+ *
+ * @verbatim
+ * DWARF ULEB128 (Unsigned Little-Endian Base 128)
+ *
+ * Byte Layout (8 bits/byte, 7-bit payload, little-endian chunk order)
+ *
+ *    Bit:    7       6     5     4     3     2     1     0
+ *        +-------+-------------------------------------------+
+ *        |   C   |   D6    D5    D4    D3    D2    D1    D0  |
+ *        +-------+-------------------------------------------+
+ *            | 
+ *            +-- Continuation bit (0x80):
+ *                1 = more bytes follow
+ *                0 = final (most-significant) byte
+ *
+ * Stream Layout
+ *
+ *    Value N:  [ ... | b20..b14 | b13..b7  | b6..b0   ]
+ *                        |          |          |
+ *                        v          v          v
+ *    Stream:   +---+---------+  +---+---------+  +---+---------+
+ *              | 1 | b6..b0  |->| 1 | b13..b7 |->| 0 | b20..b14|
+ *              +---+---------+  +---+---------+  +---+---------+
+ *               Byte 0 (LSB)     Byte 1           Byte 2 (MSB)
+ * @endverbatim
+ *
+ * See Chapter 7.6 of the <a href="https://dwarfstd.org/doc/DWARF5.pdf">DWARF Debugging Information
+ * Format specification</a> v3.
+ */
 static inline int
 dwarf_read_uleb128 (unw_addr_space_t as, unw_accessors_t *a, unw_word_t *addr,
                     unw_word_t *valp, void *arg)
 {
-  unw_word_t val = 0, shift = 0;
-  unsigned char byte;
-  int ret;
-
-  do
+  unw_word_t    val = 0;
+  int           shift = 0;
+  int           ret;
+  enum
     {
-      if ((ret = dwarf_readu8 (as, a, addr, &byte, arg)) < 0)
-        return ret;
+      BITS_IN_DESTINATION = sizeof(val) * CHAR_BIT,
+      BITS_IN_DATA_FIELD  = 7,
+      CONTINUE_BIT_MASK   = 0x80,
+      DATA_BIT_MASK       = 0x7f
+    };
 
-      val |= ((unw_word_t) byte & 0x7f) << shift;
-      shift += 7;
+  while (true)
+    {
+      unsigned char next_byte;
+
+      /* Get the next byte from the source. */
+      ret = dwarf_readu8 (as, a, addr, &next_byte, arg);
+      if (ret < 0)
+        {
+          break;
+        }
+      unsigned char data_bits = next_byte & DATA_BIT_MASK;
+
+      /*
+       * Check the edge case of the last byte in the stream that could
+       * possibly fit in the destination. On a 64-bit system it might have 1
+       * valid bit, on a 32-bit system it might have 5 valid bits. If there
+       * are more than that in the input stream, it's a fail.
+       */
+      int bits_available_in_destination = BITS_IN_DESTINATION - shift;
+      if (bits_available_in_destination < BITS_IN_DATA_FIELD)
+        {
+          unsigned char max_data = (1u << bits_available_in_destination) - 1;
+          if (data_bits > max_data)
+            {
+              ret = -UNW_EINVAL;
+              break;
+            }
+        }
+
+      val |= ((unw_word_t)data_bits) << shift;
+      shift += BITS_IN_DATA_FIELD;
+
+      if ((next_byte & CONTINUE_BIT_MASK) == 0)
+        {
+          ret = -UNW_ESUCCESS;
+          *valp = val;
+          break;
+        }
+
+      /*
+       * Advance to the next byte in the stream. If the terminal byte hasn't
+       * been seen yet and advancing would overflow the destination, fail.
+       */
+      if (shift > BITS_IN_DESTINATION)
+        {
+          ret = -UNW_EINVAL;
+          break;
+        }
     }
-  while (byte & 0x80);
 
-  *valp = val;
-  return 0;
+  return ret;
 }
 
-/* Read a signed "little-endian base 128" value.  See Chapter 7.6 of
-   DWARF spec v3.  */
-
+/**
+ * Read a signed "little-endian base 128" value.
+ *
+ * @param[in]      as   The libunwind address space sourcing data to be
+ *                      interpreted.
+ * @param[in]      a    The accessor functions for the address space.
+ * @param[in, out] addr Pointer to the location of the source of the byte
+ *                      stream to interpret as a sleb128-encoded integer.
+ *                      On function return, the location in `addr` is updated
+ *                      to point to one past the last byte read.
+ * @param[out]     valp Pointer to the destination of the interpreted value. On
+ *                      error this value remains unchanged.
+ * @param[in]      arg  Caller-defined data passed through to accessor
+ *                      functions when called.
+ *
+ * @return UNW_ESUCCESS Normal successful completion.
+ * @return otherwise    An error was encountered. Usually <0.
+ *
+ * This function reads a stream of source bytes from address space `as` and
+ * interprets them as a variable-length signed little-endian integral value.
+ *
+ * Failure modes include read errors, malformed byte streams, and potential
+ * integer overflow. Since the destination is either a 32-bit or a 64-bit signed
+ * integer (depending on the the target architecture) and the DWARF specification
+ * allowes up to a 128-bit value (or, theoretically, more) valid conforming input
+ * could cause overflows but in the practical case this will never happen.
+ *
+ * @verbatim
+ * DWARF SLEB128 (Signed Little-Endian Base 128, Two's Complement)
+ * byte layout (8 bits/byte, 7-bit payload, little-endian chunk order)
+ *
+ *    Bit:    7       6     5     4     3     2     1     0
+ *        +-------+-------------------------------------------+
+ *        |   C   |  S/D6 | D5    D4    D3    D2    D1    D0  |
+ *        +-------+-------------------------------------------+
+ *            |       |
+ *            |       +-- Final byte: Sign bit (1 = negative, 0 otherwise)
+ *            |           All other bytes: bit 6 of data
+ *            |
+ *            +-- Continuation bit (0x80):
+ *                1 = more bytes follow
+ *                0 = final (most-significant) byte
+ *
+ *    Each byte in the sequence except the last carries 7 bits of data. The
+ *    last byte contains 6 bits of data plus a sign bit. Bytes are ordered in
+ *    sequence from least-signficant to most significant.
+ *
+ *    The sequence is tagged with the most-signficant bit set in all bytes
+ *    except the last.
+ *
+ *    At no point should there be more data bits than there are bits in the
+ *    destination. The last byte may contain more data bits than will fit in teh
+ *    remaining bits of the destination, in which case the extra bits must be
+ *    sign-extended (ie. all ones for a negative value, all zeroes for a
+ *    non-negative value).
+ *
+ *    Stream:   +---+---------+  +---+---------+  +---+---+-----+
+ *              | 1 | b6..b0  |->| 1 | b13..b7 |->| 0 | S | ... |
+ *              +---+---------+  +---+---------+  +---+---+-----+
+ *               Byte 0 (LSB)     Byte 1           Final Byte
+ *                                                  |
+ *                                                  +-- Sign-extended to
+ *                                                      fill upper bits
+ * @endverbatim
+ *
+ * See Chapter 7.6 of the <a href="https://dwarfstd.org/doc/DWARF5.pdf">DWARF Debugging Information
+ * Format specification</a> v3.
+ */
 static inline int
 dwarf_read_sleb128 (unw_addr_space_t as, unw_accessors_t *a, unw_word_t *addr,
                     unw_word_t *valp, void *arg)
 {
-  unw_word_t val = 0, shift = 0;
-  unsigned char byte;
-  int ret;
-
-  do
+  unw_word_t    val = 0;
+  int           shift = 0;
+  int           ret;
+  enum
     {
-      if ((ret = dwarf_readu8 (as, a, addr, &byte, arg)) < 0)
-        return ret;
+      BITS_IN_DESTINATION = sizeof(val) * CHAR_BIT,
+      BITS_IN_DATA_FIELD  = 7,
+      CONTINUE_BIT_MASK   = 0x80,
+      SIGN_BIT_MASK       = 0x40,
+      DATA_BIT_MASK       = 0x7f
+    };
 
-      val |= ((unw_word_t) byte & 0x7f) << shift;
-      shift += 7;
+  while (true)
+    {
+      unsigned char next_byte;
+
+      /* Get the next byte from the source. */
+      ret = dwarf_readu8 (as, a, addr, &next_byte, arg);
+      if (ret < 0)
+        {
+          break;
+        }
+      unsigned char data_bits = next_byte & DATA_BIT_MASK;
+
+      /*
+       * Check the edge case of the final byte in the stream that can reach
+       * the destination's sign bit. Any bits in data_bits above that sign
+       * bit must match the sign bit itself; otherwise the value overflows.
+       */
+      int bits_available_in_destination = BITS_IN_DESTINATION - shift;
+      if (bits_available_in_destination < BITS_IN_DATA_FIELD)
+        {
+          int sign_bit_pos = bits_available_in_destination - 1;
+          unsigned char sign_bit = (data_bits >> sign_bit_pos) & 0x01;
+          unsigned char upper_mask = (unsigned char) (DATA_BIT_MASK & ~((1u << bits_available_in_destination) - 1u));
+          unsigned char expected_upper = sign_bit ? upper_mask : 0;
+
+          if ((data_bits & upper_mask) != expected_upper)
+            {
+              ret = -UNW_EINVAL;
+              break;
+            }
+        }
+
+      val |= ((unw_word_t)data_bits) << shift;
+      shift += BITS_IN_DATA_FIELD;
+
+      if ((next_byte & CONTINUE_BIT_MASK) == 0)
+        {
+          /*
+           * For any but the longest possible stream, sign-extend negative numbers.
+           * The last few bits of the longest possible stream are handled above.
+           */
+          if ((shift < BITS_IN_DESTINATION) && (next_byte & SIGN_BIT_MASK))
+            {
+              val |= (~(unw_word_t)0) << shift;
+            }
+
+          ret = -UNW_ESUCCESS;
+          *valp = val;
+          break;
+        }
+
+      /*
+       * Advance to the next byte in the stream. If the terminal byte hasn't
+       * been seen yet and advancing would overflow the destination, fail.
+       */
+      if (shift > BITS_IN_DESTINATION)
+        {
+          ret = -UNW_EINVAL;
+          break;
+        }
     }
-  while (byte & 0x80);
 
-  if (shift < 8 * sizeof (unw_word_t) && (byte & 0x40) != 0)
-    /* sign-extend negative value */
-    val |= ((unw_word_t) -1) << shift;
-
-  *valp = val;
-  return 0;
+  return ret;
 }
-
 static ALWAYS_INLINE int
 dwarf_read_encoded_pointer_inlined (unw_addr_space_t as, unw_accessors_t *a,
                                     unw_word_t *addr, unsigned char encoding,

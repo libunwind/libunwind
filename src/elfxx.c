@@ -81,29 +81,30 @@ elf_w (section_table) (const struct elf_image *ei)
 }
 
 static char*
-elf_w (string_table) (const struct elf_image *ei, int section)
+elf_w (string_table) (const struct elf_image *ei, Elf_W (Word) section)
 {
   Elf_W (Ehdr) *ehdr = ei->image;
-  Elf_W (Off) soff, str_soff;
+  Elf_W (Shdr) *shdr = elf_w (section_table) (ei);
   Elf_W (Shdr) *str_shdr;
 
-  /* this offset is assumed to be OK */
-  soff = ehdr->e_shoff;
+  if (!shdr)
+    return NULL;
 
-  str_soff = soff + (section * ehdr->e_shentsize);
-  if (str_soff + ehdr->e_shentsize > ei->size)
+  if (section >= ehdr->e_shnum)
     {
-      Debug (1, "string shdr table outside of image? (%lu > %lu)\n",
-             (unsigned long) (str_soff + ehdr->e_shentsize),
-             (unsigned long) ei->size);
+      Debug (1, "string table index outside of section table? (%lu >= %lu)\n",
+             (unsigned long) section, (unsigned long) ehdr->e_shnum);
       return NULL;
     }
-  str_shdr = (Elf_W (Shdr) *) ((char *) ei->image + str_soff);
+  str_shdr = (Elf_W (Shdr) *) ((char *) shdr
+                               + (size_t) section * ehdr->e_shentsize);
 
-  if (str_shdr->sh_offset + str_shdr->sh_size > ei->size)
+  if (str_shdr->sh_offset > ei->size
+      || str_shdr->sh_size > ei->size - str_shdr->sh_offset)
     {
-      Debug (1, "string table outside of image? (%lu > %lu)\n",
-             (unsigned long) (str_shdr->sh_offset + str_shdr->sh_size),
+      Debug (1, "string table outside of image? (%lu + %lu > %lu)\n",
+             (unsigned long) str_shdr->sh_offset,
+             (unsigned long) str_shdr->sh_size,
              (unsigned long) ei->size);
       return NULL;
     }
@@ -255,6 +256,13 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t as UNUSED,
         {
         case SHT_SYMTAB:
         case SHT_DYNSYM:
+          /* The section header comes from the file; keep the symbol table
+             inside the image and make sure the walk below advances. */
+          if (shdr->sh_offset > ei->size
+              || shdr->sh_size > ei->size - shdr->sh_offset
+              || shdr->sh_entsize < sizeof (Elf_W (Sym)))
+            break;
+
           symtab = (Elf_W (Sym) *) ((char *) ei->image + shdr->sh_offset);
           symtab_end = (Elf_W (Sym) *) ((char *) symtab + shdr->sh_size);
           syment_size = shdr->sh_entsize;
@@ -267,7 +275,8 @@ elf_w (lookup_symbol_closeness) (unw_addr_space_t as UNUSED,
                  (long) shdr->sh_offset, shdr->sh_type);
 
           for (sym = symtab;
-               sym < symtab_end;
+               sym < symtab_end
+               && (size_t) ((char *) symtab_end - (char *) sym) >= sizeof (*sym);
                sym = (Elf_W (Sym) *) ((char *) sym + syment_size))
             {
               if (ELF_W (ST_TYPE) (sym->st_info) == STT_FUNC
@@ -750,11 +759,13 @@ elf_w (find_section) (const struct elf_image *ei, const char* secname)
     {
       if (strcmp (strtab + shdr->sh_name, secname) == 0)
         {
-          if (shdr->sh_offset + shdr->sh_size > ei->size)
+          if (shdr->sh_offset > ei->size
+              || shdr->sh_size > ei->size - shdr->sh_offset)
             {
-              Debug (1, "section \"%s\" outside image? (0x%lu > 0x%lu)\n",
+              Debug (1, "section \"%s\" outside image? (0x%lx + 0x%lx > 0x%lx)\n",
                      secname,
-                     (unsigned long) shdr->sh_offset + shdr->sh_size,
+                     (unsigned long) shdr->sh_offset,
+                     (unsigned long) shdr->sh_size,
                      (unsigned long) ei->size);
               return 0;
             }
@@ -814,23 +825,31 @@ elf_w (find_build_id_path) (const struct elf_image *ei, char *path, unsigned pat
       notes = ((const uint8_t *) ehdr) + phdr->p_offset;
       notes_end = notes + phdr->p_memsz;
 
-      while(notes < notes_end)
+      while((size_t) (notes_end - notes) >= sizeof(Elf_W(Nhdr)))
         {
           const char prefix[] = "/usr/lib/debug/.build-id/";
 
           /* See "man 5 elf" for notes about alignment in Nhdr */
-          const Elf_W(Nhdr) *nhdr = (const ElfW(Nhdr) *) notes;
-          const ElfW(Word) namesz = nhdr->n_namesz;
-          const ElfW(Word) descsz = nhdr->n_descsz;
-          const ElfW(Word) nameasz = UNW_ALIGN(namesz, 4); /* Aligned size */
+          const Elf_W(Nhdr) *nhdr = (const Elf_W(Nhdr) *) notes;
+          const Elf_W(Word) namesz = nhdr->n_namesz;
+          const Elf_W(Word) descsz = nhdr->n_descsz;
+          const size_t nameasz = UNW_ALIGN(namesz, 4); /* Aligned size */
+          const size_t descasz = UNW_ALIGN(descsz, 4);
+          const size_t avail = (size_t) (notes_end - notes) - sizeof(*nhdr);
           const char *name = (const char *) (nhdr + 1);
           const uint8_t *desc = (const uint8_t *) name + nameasz;
           unsigned j;
 
-          notes += sizeof(*nhdr) + nameasz + UNW_ALIGN(descsz, 4);
+          /* The note sizes come from the file: keep name and desc inside the
+             segment, as _UCD_elf_visit_notes() does for core file notes. */
+          if (nameasz > avail || descasz > avail - nameasz)
+            break;
+
+          notes += sizeof(*nhdr) + nameasz + descasz;
 
           if ((namesz != sizeof(ELF_NOTE_GNU)) ||  /* Spec says must be "GNU" with a NULL */
               (nhdr->n_type != NT_GNU_BUILD_ID) || /* Spec says must be NT_GNU_BUILD_ID   */
+              (descsz == 0) ||                     /* Need at least one byte of build-id  */
               (strcmp(name, ELF_NOTE_GNU) != 0))   /* Must be "GNU" with NULL termination */
             continue;
 
@@ -910,7 +929,8 @@ elf_w (load_debuginfo) (const char* file, struct elf_image *ei, int is_local)
   shdr = elf_w (find_section) (ei, ".gnu_debuglink");
   if (shdr) {
     if (shdr->sh_size >= PATH_MAX ||
-	(shdr->sh_offset + shdr->sh_size > ei->size))
+	shdr->sh_offset > ei->size ||
+	shdr->sh_size > ei->size - shdr->sh_offset)
       return 0;
 
     {
