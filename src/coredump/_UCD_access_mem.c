@@ -58,10 +58,18 @@ _UCD_access_mem (unw_addr_space_t  as UNUSED,
               return -UNW_EINVAL;
             }
 
-          off_t image_offset = phdr->p_mapoff + (addr - phdr->p_vaddr);
+          /* p_mapoff comes from the core file's CORE/NT_FILE note and is
+           * not bounded by the size of the backing file, so the word being
+           * read can sit outside the mapping.  Keep the bound free of
+           * wraparound: adding sizeof (*val) to the offset let an offset of
+           * (uoff_t) -8 pass and read the word in front of ucd_file->image.
+           */
+          uoff_t image_offset = phdr->p_mapoff + (addr - phdr->p_vaddr);
+          uoff_t image_size = (uoff_t) ucd_file->size;
 
           if (phdr->p_vaddr <= addr && addr_last < phdr->p_vaddr + phdr->p_memsz
-              && (uintptr_t) image_offset + sizeof (*val) <= (uintptr_t) ucd_file->size)
+              && image_size >= sizeof (*val)
+              && image_offset <= image_size - sizeof (*val))
             {
               memcpy (val, ucd_file->image + image_offset, sizeof (*val));
               Debug (16, "%#010llx <- [addr:%#010llx file:%s]\n",
