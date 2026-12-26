@@ -1147,7 +1147,18 @@ dwarf_search_unwind_table (unw_addr_space_t as, unw_word_t ip,
   (void)last_ip;
 #endif
   if (ip < pi->start_ip || ip >= pi->end_ip)
-    return -UNW_ENOINFO;
+    {
+      /* The table named an FDE that does not cover IP.  Hand the CIE info
+         back before reporting that: a caller that goes on to search another
+         table (.debug_frame, .ARM.exidx) overwrites pi->unwind_info, and
+         nothing can reach the pool object after that.  */
+      if (need_unwind_info && pi->unwind_info != NULL)
+        {
+          mempool_free (&dwarf_cie_info_pool, pi->unwind_info);
+          pi->unwind_info = NULL;
+        }
+      return -UNW_ENOINFO;
+    }
 
   return 0;
 }
