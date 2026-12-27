@@ -2,7 +2,7 @@ project(
     'libunwind',
     'c',
     'cpp',
-    version: '1.10.0-rc2',
+    version: '1.10.0',
     meson_version: '>=0.61.0',
     default_options: ['b_ndebug=if-release', 'c_std=c11', 'cpp_std=c++11'],
 )
