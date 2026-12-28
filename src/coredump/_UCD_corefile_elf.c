@@ -107,12 +107,16 @@ _UCD_elf_visit_notes(uint8_t *segment, size_t segment_size, note_visitor_t visit
      * bigger is better.
      */
     Elf64_Nhdr *note = (Elf64_Nhdr *)(segment + parsed_size);
-    /* n_namesz and n_descsz come straight from the core file.  Compute the
-     * aligned sizes as size_t so they can't wrap, and make sure the name and
+    /* n_namesz and n_descsz come straight from the core file, and UNW_ALIGN()
+     * rounds in size_t, which wraps to a small value on a 32-bit target for a
+     * size within three bytes of UINT32_MAX.  Bound the sizes themselves
+     * against the segment first, then the rounded-up ones, so the name and
      * desc both fall within the segment before handing them to the callback. */
+    size_t avail = segment_size - parsed_size - header_size;
+    if (note->n_namesz > avail || note->n_descsz > avail - note->n_namesz)
+      break;
     size_t name_size = UNW_ALIGN(note->n_namesz, 4);
     size_t desc_size = UNW_ALIGN(note->n_descsz, 4);
-    size_t avail = segment_size - parsed_size - header_size;
     if (name_size > avail || desc_size > avail - name_size)
       break;
     char *name = (char *)(note) + header_size;
