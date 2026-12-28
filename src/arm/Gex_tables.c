@@ -68,7 +68,7 @@ prel31_to_addr (unw_addr_space_t as, void *arg, unw_word_t prel31,
   if ((*as->acc.access_mem)(as, prel31, &offset, 0, arg) < 0)
     return -UNW_EINVAL;
 
-  offset = ((long)offset << 1) >> 1;
+  offset = (unw_word_t)((int32_t)(offset << 1) >> 1);
   *val = prel31 + offset;
 
   return 0;
@@ -502,6 +502,46 @@ arm_search_unwind_table (unw_addr_space_t as, unw_word_t ip,
       pi->unwind_info = (void *) entry;
       pi->format = UNW_INFO_FORMAT_ARM_EXIDX;
     }
+
+  /* Extract personality function and LSDA from the ARM exception tables.
+     For non-compact extab entries the first extab word is a prel31 offset
+     to the personality function; pr_cache.ehtp must point to that word.
+     Set pi->lsda to the extab base so _Unwind_RaiseException can assign
+     ucb->pr_cache.ehtp = pi->lsda before each personality call.
+     Compact model entries (ARM_EXIDX_COMPACT set in the extab word) have
+     inline opcodes only; compact model 2 (__aeabi_unwind_cpp_pr2) can carry
+     LSDA but is not handled here.  */
+  {
+    unw_word_t data;
+    if ((*as->acc.access_mem)(as, entry + 4, &data, 0, arg) == 0)
+      {
+        if (data == ARM_EXIDX_CANT_UNWIND)
+          {
+            /* Nothing to do.  */
+          }
+        else if (!(data & ARM_EXIDX_COMPACT))
+          {
+            /* Pointer to .ARM.extab entry.  */
+            unw_word_t extbl_data;
+            if (prel31_to_addr (as, arg, entry + 4, &extbl_data) == 0)
+              {
+                unw_word_t extbl_word0;
+                if ((*as->acc.access_mem)(as, extbl_data, &extbl_word0,
+                                          0, arg) == 0
+                    && !(extbl_word0 & ARM_EXIDX_COMPACT))
+                  {
+                    /* Non-compact: word 0 is prel31 to personality.  */
+                    unw_word_t pers;
+                    if (prel31_to_addr (as, arg, extbl_data, &pers) == 0)
+                      pi->handler = pers;
+                    /* lsda = base of extab entry (for pr_cache.ehtp).  */
+                    pi->lsda = extbl_data;
+                  }
+              }
+          }
+      }
+  }
+
   return 0;
 }
 
@@ -522,7 +562,7 @@ tdep_search_unwind_table (unw_addr_space_t as, unw_word_t ip,
 
 #ifndef UNW_REMOTE_ONLY
 /**
- * Callback to dl_iterate_phdr to find infos about the ARM exidx segment.
+ * Callback to find infos about the ARM exidx segment.
  */
 static int
 arm_phdr_cb (struct dl_phdr_info *info, size_t size, void *data)
@@ -572,12 +612,41 @@ arm_find_proc_info2 (unw_addr_space_t as, unw_word_t ip,
                      int methods)
 {
   int ret = -1;
-  intrmask_t saved_mask;
 
   Debug (14, "looking for IP=0x%lx\n", (long) ip);
 
   if (UNW_TRY_METHOD (UNW_ARM_METHOD_DWARF) && (methods & UNW_ARM_METHOD_DWARF))
     ret = dwarf_find_proc_info (as, ip, pi, need_unwind_info, arg);
+
+  /* DWARF .debug_frame tables have no personality/LSDA info.  If DWARF
+     succeeded but yielded no handler, also probe ARM exidx to pick up the
+     personality function and lsda so that C++ exception handling works.
+     This requires a second lookup of the object containing ip; the extra
+     cost is paid only by DWARF-unwound frames in binaries that also carry
+     .ARM.exidx.  */
+  if (ret >= 0 && pi->handler == 0
+      && UNW_TRY_METHOD (UNW_ARM_METHOD_EXIDX)
+      && (methods & UNW_ARM_METHOD_EXIDX))
+    {
+      struct arm_cb_data cb_data;
+      memset (&cb_data, 0, sizeof (cb_data));
+      cb_data.ip = ip;
+      cb_data.pi = pi;
+      cb_data.di.format = -1;
+      unwi_iterate_phdr_for_ip (as, ip, arm_phdr_cb, &cb_data);
+      if (cb_data.di.format != -1)
+        {
+          unw_proc_info_t exidx_pi;
+          memset (&exidx_pi, 0, sizeof (exidx_pi));
+          if (arm_search_unwind_table (as, ip, &cb_data.di, &exidx_pi,
+                                       need_unwind_info, arg) == 0
+              && exidx_pi.handler != 0)
+            {
+              pi->handler = exidx_pi.handler;
+              pi->lsda    = exidx_pi.lsda;
+            }
+        }
+    }
 
   if (ret < 0 && UNW_TRY_METHOD (UNW_ARM_METHOD_EXIDX) &&
       (methods & UNW_ARM_METHOD_EXIDX))
@@ -589,9 +658,7 @@ arm_find_proc_info2 (unw_addr_space_t as, unw_word_t ip,
       cb_data.pi = pi;
       cb_data.di.format = -1;
 
-      SIGPROCMASK (SIG_SETMASK, &unwi_full_mask, &saved_mask);
-      ret = as->iterate_phdr_function (arm_phdr_cb, &cb_data);
-      SIGPROCMASK (SIG_SETMASK, &saved_mask, NULL);
+      ret = unwi_iterate_phdr_for_ip (as, ip, arm_phdr_cb, &cb_data);
 
       if (cb_data.di.format != -1)
         ret = arm_search_unwind_table (as, ip, &cb_data.di, pi,

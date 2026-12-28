@@ -79,8 +79,8 @@ AC_MSG_NOTICE([--- Checking for libraries ---])
 AC_SEARCH_LIBS([__uc_get_grs], [uca])
 
 dnl Checks for library functions.
-AC_CHECK_FUNCS(dl_iterate_phdr dl_phdr_removals_counter dlmodinfo getunwind \
-		ttrace mincore pipe2 sigaltstack execvpe)
+AC_CHECK_FUNCS(dl_iterate_phdr _dl_find_object dl_phdr_removals_counter dlmodinfo \
+		getunwind ttrace mincore pipe2 sigaltstack execvpe)
 
 AC_MSG_CHECKING([if building with AltiVec])
 AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
