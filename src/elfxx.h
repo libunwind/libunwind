@@ -50,9 +50,13 @@ extern int elf_w (get_proc_name) (unw_addr_space_t as,
                                   char *buf, size_t len,
                                   unw_word_t *offp, void *arg);
 
+extern Elf_W (Addr) elf_w (get_load_offset) (struct elf_image *ei,
+                                             unsigned long segbase,
+                                             unsigned long mapoff, unw_word_t ip);
+
 extern int elf_w (get_proc_name_in_image) (unw_addr_space_t as,
                                            struct elf_image *ei,
-                                           unsigned long segbase,
+                                           Elf_W (Addr) load_offset,
                                            unw_word_t ip,
                                            char *buf, size_t buf_len, unw_word_t *offp,
                                            void *arg);
@@ -62,7 +66,7 @@ extern int elf_w (get_proc_ip_range) (unw_addr_space_t as,
                                       unw_word_t *start, unw_word_t *end, void *arg);
 
 extern int elf_w (get_proc_ip_range_in_image) (unw_addr_space_t as, struct elf_image *ei,
-                                               unsigned long segbase, unw_word_t ip,
+                                               Elf_W (Addr) load_offset, unw_word_t ip,
                                                unw_word_t *start, unw_word_t *end,
                                                void *arg);
 

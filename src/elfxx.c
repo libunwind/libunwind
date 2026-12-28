@@ -511,32 +511,43 @@ elf_w (lookup_ip_range)(unw_addr_space_t as,
                                           &data);
 }
 
-static Elf_W (Addr)
-elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase)
+/* Return the difference between the addresses EI is loaded at and the ones in
+   its program headers.  SEGBASE and MAPOFF are the start address and the file
+   offset of the mapping that contains IP.  EI has to be the mapped file itself:
+   the program headers of a separate debug file do not describe the mapping.  */
+HIDDEN Elf_W (Addr)
+elf_w (get_load_offset) (struct elf_image *ei, unsigned long segbase,
+                         unsigned long mapoff, unw_word_t ip)
 {
-  Elf_W (Addr) offset = 0;
-  Elf_W (Ehdr) *ehdr;
-  Elf_W (Phdr) *phdr;
+  Elf_W (Ehdr) *ehdr = ei->image;
+  Elf_W (Phdr) *phdr = elf_w (program_header_table) (ei);
+  Elf_W (Phdr) *pexec = NULL;
+  unw_word_t ip_off = mapoff + (ip - segbase);
   int i;
-  // mapoff is obtained from mmap information, so it is always aligned on a page size.
-  // PT_LOAD program headers p_offset however is not guaranteed to be aligned on a
-  // page size, ld.lld generate libraries where this is not the case. So we must
-  // make sure we compare both values with the same alignment.
-  unsigned long pagesize_alignment_mask = ~(unw_page_size - 1UL);
 
-  ehdr = ei->image;
-  phdr = elf_w (program_header_table) (ei);
   if (!phdr)
-    return offset;
+    return 0;
 
+  /* A segment can be mapped in several pieces, for example after an mprotect()
+     of some of its pages, and a file can have several executable segments, so
+     look for the one that holds the file offset of IP.  */
   for (i = 0; i < ehdr->e_phnum; ++i)
     if (phdr[i].p_type == PT_LOAD && phdr[i].p_flags & PF_X)
       {
-        offset = segbase - phdr[i].p_vaddr + (phdr[i].p_offset & (~pagesize_alignment_mask));
-        break;
+        if (ip_off >= phdr[i].p_offset
+            && ip_off - phdr[i].p_offset < phdr[i].p_filesz)
+          return segbase - mapoff + phdr[i].p_offset - phdr[i].p_vaddr;
+        if (!pexec)
+          pexec = phdr + i;
       }
 
-  return offset;
+  if (!pexec)
+    return 0;
+
+  /* MAPOFF is not a file offset on every target.  Without a match, assume that
+     the mapping starts at the page that holds the start of the first executable
+     segment.  p_offset need not be page aligned, for example with ld.lld.  */
+  return segbase - pexec->p_vaddr + (pexec->p_offset & (unw_page_size - 1UL));
 }
 
 #if HAVE_LZMA
@@ -698,15 +709,13 @@ elf_w (extract_minidebuginfo) (struct elf_image *ei UNUSED, struct elf_image *md
 
 HIDDEN int
 elf_w (get_proc_name_in_image) (unw_addr_space_t as, struct elf_image *ei,
-                       unsigned long segbase,
+                       Elf_W (Addr) load_offset,
                        unw_word_t ip,
                        char *buf, size_t buf_len, unw_word_t *offp, void *arg)
 {
-  Elf_W (Addr) load_offset;
   Elf_W (Addr) min_dist = ~(Elf_W (Addr))0;
   int ret;
 
-  load_offset = elf_w (get_load_offset) (ei, segbase);
   ret = elf_w (lookup_symbol) (as, ip, ei, load_offset, buf, buf_len, &min_dist, arg);
 
   /* If the ELF image has MiniDebugInfo embedded in it, look up the symbol in
@@ -738,6 +747,7 @@ elf_w (get_proc_name) (unw_addr_space_t as, pid_t pid, unw_word_t ip,
                        char *buf, size_t buf_len, unw_word_t *offp, void *arg)
 {
   unsigned long segbase, mapoff;
+  Elf_W (Addr) load_offset;
   struct elf_image ei;
   int ret;
   char file[PATH_MAX];
@@ -746,11 +756,14 @@ elf_w (get_proc_name) (unw_addr_space_t as, pid_t pid, unw_word_t ip,
   if (ret < 0)
     return ret;
 
+  /* load_debuginfo() may replace EI with the separate debug file.  */
+  load_offset = elf_w (get_load_offset) (&ei, segbase, mapoff, ip);
+
   ret = elf_w (load_debuginfo) (file, &ei, 1);
   if (ret < 0)
     return ret;
 
-  ret = elf_w (get_proc_name_in_image) (as, &ei, segbase, ip, buf, buf_len, offp, arg);
+  ret = elf_w (get_proc_name_in_image) (as, &ei, load_offset, ip, buf, buf_len, offp, arg);
 
   mi_munmap (ei.image, ei.size);
   ei.image = NULL;
@@ -760,15 +773,13 @@ elf_w (get_proc_name) (unw_addr_space_t as, pid_t pid, unw_word_t ip,
 
 HIDDEN int
 elf_w (get_proc_ip_range_in_image) (unw_addr_space_t as, struct elf_image *ei,
-                       unsigned long segbase,
+                       Elf_W (Addr) load_offset,
                        unw_word_t ip,
                        unw_word_t *start, unw_word_t *end, void *arg)
 {
-  Elf_W (Addr) load_offset;
   Elf_W (Addr) min_dist = ~(Elf_W (Addr))0;
   int ret;
 
-  load_offset = elf_w (get_load_offset) (ei, segbase);
   ret = elf_w (lookup_ip_range) (as, ip, ei, load_offset, start, end, &min_dist, arg);
 
   /* If the ELF image has MiniDebugInfo embedded in it, look up the symbol in
@@ -798,6 +809,7 @@ elf_w (get_proc_ip_range) (unw_addr_space_t as, pid_t pid, unw_word_t ip,
                            unw_word_t *start, unw_word_t *end, void *arg)
 {
   unsigned long segbase, mapoff;
+  Elf_W (Addr) load_offset;
   struct elf_image ei;
   int ret;
   char file[PATH_MAX];
@@ -806,11 +818,14 @@ elf_w (get_proc_ip_range) (unw_addr_space_t as, pid_t pid, unw_word_t ip,
   if (ret < 0)
     return ret;
 
+  /* load_debuginfo() may replace EI with the separate debug file.  */
+  load_offset = elf_w (get_load_offset) (&ei, segbase, mapoff, ip);
+
   ret = elf_w (load_debuginfo) (file, &ei, 1);
   if (ret < 0)
     return ret;
 
-  ret = elf_w (get_proc_ip_range_in_image) (as, &ei, segbase, ip, start, end, arg);
+  ret = elf_w (get_proc_ip_range_in_image) (as, &ei, load_offset, ip, start, end, arg);
 
   mi_munmap (ei.image, ei.size);
   ei.image = NULL;
