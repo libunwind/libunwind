@@ -113,7 +113,7 @@ if ARCH_AARCH64
 endif
 
 if ARCH_MIPS
-  check_PROGRAMS_arch += mips-test-resume
+  check_PROGRAMS_arch += mips-test-resume mips-test-signal-frame
 endif
 
  check_PROGRAMS_cdep +=	Gtest-bt Ltest-bt				 \
@@ -337,6 +337,8 @@ aarch64_test_vg_fallback_SOURCES = aarch64-test-vg-fallback.c
 
 mips_test_resume_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 mips_test_resume_SOURCES = mips-test-resume.c
+mips_test_signal_frame_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+mips_test_signal_frame_SOURCES = mips-test-signal-frame.c
 
 if COMPILER_SUPPORTS_MARCH_ARMV8_A_SVE
  Garm64_test_sve_signal_CFLAGS = $(AM_CFLAGS) -fno-inline -march=armv8-a+sve $(UNW_EXTRA_SVE_FLAGS)
@@ -510,6 +512,7 @@ aarch64_test_lr_fallback_LDADD = $(LIBUNWIND_local) $(PTHREADS_LIB)
 aarch64_test_vg_fallback_LDADD = $(LIBUNWIND_local)
 
 mips_test_resume_LDADD = $(LIBUNWIND_local)
+mips_test_signal_frame_LDADD = $(LIBUNWIND_local)
 
 # Also copy scripts with .sh extension (for other scripts)
 # Using explicit absolute path and .PHONY to avoid VPATH issues
