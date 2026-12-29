@@ -97,6 +97,7 @@ tests/aarch64-test-lr-fallback
 tests/aarch64-test-vg-fallback
 tests/[GL]arm-test-debug-frame-bt
 tests/mips-test-resume
+tests/mips-test-mips16
 tests/mips-test-signal-frame
 tests/*.log
 tests/*.trs

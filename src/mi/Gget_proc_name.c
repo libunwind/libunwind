@@ -108,8 +108,9 @@ unw_get_proc_name (unw_cursor_t *cursor, char *buf, size_t buf_len,
 #if !defined(__ia64__)
   if (c->dwarf.use_prev_instr)
     {
-#if defined(__arm__)
-      /* On arm, the least bit denotes thumb/arm mode, clear it. */
+#if defined(__arm__) || defined(__mips__)
+      /* On arm and mips, the least bit denotes the thumb or MIPS16/microMIPS
+         mode, clear it. */
       ip &= ~(unw_word_t)0x1;
 #endif
       --ip;
