@@ -567,6 +567,7 @@ elif target_machine.cpu_family() in ['mips', 'mips64']
             'mips/Lresume.c',
             'mips/Lstep.c',
             'mips/getcontext.S',
+            'mips/setcontext.S',
         ),
     ]
     _libunwind_generic_srcs = [
@@ -589,6 +590,10 @@ elif target_machine.cpu_family() in ['mips', 'mips64']
             'mips/Gstep.c',
         ),
     ]
+    if not unw_remote_only
+        # setcontext() is internal to each library that resumes local cursors.
+        _libunwind_generic_srcs += files('mips/setcontext.S')
+    endif
     _libunwind_setjmp_srcs += files('mips/siglongjmp.S')
 elif target_machine.cpu_family() in ['ppc', 'ppc64']
     _libunwind_srcs_ppc = files(

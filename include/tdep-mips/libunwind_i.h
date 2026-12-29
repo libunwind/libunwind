@@ -70,7 +70,11 @@ struct unw_addr_space
 struct MAY_ALIAS cursor
   {
     struct dwarf_cursor dwarf;          /* must be first */
-    unw_word_t sigcontext_addr;
+
+    /* The signal frame that the last step went through.  */
+    unw_word_t sigcontext_addr;         /* 0 if it was a normal frame */
+    unw_word_t sigcontext_sp;
+    unw_word_t sigcontext_pc;
   };
 
 #define DWARF_GET_LOC(l)        ((l).val)

@@ -23,8 +23,10 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "unwind_i.h"
+#include "offsets.h"
 
 #ifndef UNW_REMOTE_ONLY
 
@@ -34,11 +36,31 @@ mips_local_resume (unw_addr_space_t as UNUSED, unw_cursor_t *cursor, void *arg U
   struct cursor *c = (struct cursor *) cursor;
   ucontext_t *uc = (ucontext_t *) c->dwarf.as_arg;
 
-  Debug (8, "resuming at ip=%llx via setcontext()\n",
-         (unsigned long long) c->dwarf.ip);
-  /* _Umips_getcontext doesn't save the FP CSR (fpc_csr); stale cause+enable
-     bits would make setcontext's ctc1 raise SIGFPE immediately. */
-  uc->uc_mcontext.fpc_csr = 0;
+  if (c->sigcontext_addr)
+    {
+      /* The cursor is at the function that the signal interrupted.  Write
+         the registers back to the signal frame and continue at the signal
+         trampoline.  The kernel restores them then, together with the
+         signal mask, HI, LO and the FPU registers.  */
+      char *sc = (char *) (intptr_t) c->sigcontext_addr;
+
+      Debug (8, "resuming at ip=%llx via sigreturn (trampoline @ %llx, sp @ %llx)\n",
+             (unsigned long long) c->dwarf.ip,
+             (unsigned long long) c->sigcontext_pc,
+             (unsigned long long) c->sigcontext_sp);
+
+      memcpy (sc + LINUX_SC_R0_OFF, uc->uc_mcontext.gregs,
+              sizeof (uc->uc_mcontext.gregs));
+      memcpy (sc + LINUX_SC_PC_OFF, &uc->uc_mcontext.pc,
+              sizeof (uc->uc_mcontext.pc));
+
+      uc->uc_mcontext.gregs[29] = (mips_reg_t) c->sigcontext_sp;
+      uc->uc_mcontext.pc = (mips_reg_t) c->sigcontext_pc;
+    }
+  else
+    Debug (8, "resuming at ip=%llx via setcontext()\n",
+           (unsigned long long) c->dwarf.ip);
+
   setcontext (uc);
   return -UNW_EINVAL;
 }
