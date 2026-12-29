@@ -36,7 +36,7 @@ unw_is_signal_frame (unw_cursor_t *cursor)
   unw_addr_space_t as;
   unw_accessors_t *a;
   void *arg;
-  int ret;
+  int ret, validate = c->validate;
 
   as = c->dwarf.as;
   a = unw_get_accessors_int (as);
@@ -57,14 +57,19 @@ unw_is_signal_frame (unw_cursor_t *cursor)
        0x00
 
      if SA_SIGINFO is specified.
+
+     The IP may be bad, e.g. after a jump through a bad function pointer,
+     so validate the reads.
   */
   ip = c->dwarf.ip;
+  c->validate = 1;
   if ((*a->access_mem) (as, ip, &w0, 0, arg) < 0
       || (*a->access_mem) (as, ip + 4, &w1, 0, arg) < 0)
     ret = 0;
   else
     ret = ((w0 == 0x0077b858 && w1 == 0x80cd0000)
          || (w0 == 0x0000adb8 && (w1 & 0xffffff) == 0x80cd00));
+  c->validate = validate;
   Debug (16, "returning %d\n", ret);
   return ret;
 }

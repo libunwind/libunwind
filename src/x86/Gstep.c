@@ -58,10 +58,10 @@ unw_step (unw_cursor_t *cursor)
   /* Try DWARF-based unwinding... */
   c->sigcontext_format = X86_SCF_NONE;
   ret = dwarf_step (&c->dwarf);
-  c->validate = validate;
 
   if (ret < 0 && ret != -UNW_ENOINFO)
     {
+      c->validate = validate;
       Debug (2, "returning %d\n", ret);
       return ret;
     }
@@ -73,7 +73,8 @@ unw_step (unw_cursor_t *cursor)
          a frame pointer here, so a read that fails means the guess was
          wrong, not that the target is broken.  Report the end of the stack
          rather than an error in that case, as there is nowhere left to go
-         either way.  */
+         either way.  The addresses are still validated here, as they may
+         be anything.  */
       struct dwarf_loc ebp_loc, eip_loc, esp_loc;
 
 
@@ -82,6 +83,7 @@ unw_step (unw_cursor_t *cursor)
       ret = dwarf_get (&c->dwarf, c->dwarf.loc[EBP], &c->dwarf.cfa);
       if (ret < 0)
         {
+          c->validate = validate;
           Debug (13, "dwarf_get([EBP=0x%x]) failed\n", DWARF_GET_LOC (c->dwarf.loc[EBP]));
           Debug (2, "returning 0\n");
           return 0;
@@ -125,6 +127,7 @@ unw_step (unw_cursor_t *cursor)
       else
         c->dwarf.ip = 0;
     }
+  c->validate = validate;
   ret = (c->dwarf.ip == 0) ? 0 : 1;
   Debug (2, "returning %d\n", ret);
   return ret;

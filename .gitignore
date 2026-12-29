@@ -89,6 +89,7 @@ tests/ppc64-test-altivec
 tests/ppc64-test-plt
 tests/[GL]x64-test-dwarf-expressions
 tests/x64-unwind-badjmp-signal-frame
+tests/x86-test-ebp-fallback
 tests/[GL]arm64-test-sve-signal
 tests/aarch64-test-plt
 tests/[GL]aarch64-test-frame-record
