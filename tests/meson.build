@@ -928,6 +928,18 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+    elif target_machine.cpu_family() in ['riscv32', 'riscv64']
+        _exe = executable(
+            'riscv-test-prologue-fallback',
+            'riscv-test-prologue-fallback.c',
+            'riscv-test-prologue-fallback-asm.S',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     endif
 
     if enable_unw_resume_tests
