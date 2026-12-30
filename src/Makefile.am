@@ -874,6 +874,7 @@ libunwind_ppc_la_SOURCES_ppc_generic =         \
 
 # The list of files that go both into libunwind and libunwind-ppc32:
 noinst_HEADERS +=                              \
+	ppc32/context_i.h                      \
 	ppc32/init.h                           \
 	ppc32/unwind_i.h                       \
 	ppc32/ucontext_i.h
@@ -890,6 +891,7 @@ libunwind_local_la_SOURCES =               \
 	$(libunwind_la_SOURCES_local)          \
 	$(libunwind_la_SOURCES_ppc)            \
 	mi/Lis_plt_entry.c                     \
+	ppc32/getcontext.S                     \
 	ppc32/Lapply_reg_state.c               \
 	ppc32/Lcreate_addr_space.c             \
 	ppc32/Lglobal.c                        \
@@ -897,7 +899,8 @@ libunwind_local_la_SOURCES =               \
 	ppc32/Lregs.c                          \
 	ppc32/Lreg_states_iterate.c            \
 	ppc32/Lresume.c                        \
-	ppc32/Lstep.c
+	ppc32/Lstep.c                          \
+	ppc32/setcontext.S
 
 libunwind_setjmp_la_SOURCES +=                 \
 	ppc/longjmp.S                          \
@@ -918,6 +921,10 @@ libunwind_ppc32_la_SOURCES =                   \
 	ppc32/Greg_states_iterate.c            \
 	ppc32/Gresume.c                        \
 	ppc32/Gstep.c
+if !REMOTE_ONLY
+# setcontext() is internal to each library that resumes local cursors.
+libunwind_ppc32_la_SOURCES += ppc32/setcontext.S
+endif
 libunwind_ppc32_la_LDFLAGS =                   \
 	$(COMMON_SO_LDFLAGS)                   \
 	-version-info $(SOVERSION)
