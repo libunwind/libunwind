@@ -616,6 +616,7 @@ elif target_machine.cpu_family() in ['ppc', 'ppc64']
             _libunwind_srcs_ppc,
             files(
                 'mi/Lis_plt_entry.c',
+                'ppc32/getcontext.S',
                 'ppc32/Lapply_reg_state.c',
                 'ppc32/Lcreate_addr_space.c',
                 'ppc32/Lglobal.c',
@@ -624,6 +625,7 @@ elif target_machine.cpu_family() in ['ppc', 'ppc64']
                 'ppc32/Lregs.c',
                 'ppc32/Lresume.c',
                 'ppc32/Lstep.c',
+                'ppc32/setcontext.S',
             ),
         ]
         _libunwind_generic_srcs = [
@@ -642,6 +644,11 @@ elif target_machine.cpu_family() in ['ppc', 'ppc64']
                 'ppc32/Gstep.c',
             ),
         ]
+        if not unw_remote_only
+            # setcontext() is internal to each library that resumes local
+            # cursors.
+            _libunwind_generic_srcs += files('ppc32/setcontext.S')
+        endif
         _libunwind_setjmp_srcs += files('ppc/longjmp.S', 'ppc/siglongjmp.S')
     elif target_machine.cpu_family() == 'ppc64'
         _libunwind_srcs_ppc64_common = [

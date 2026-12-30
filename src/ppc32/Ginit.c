@@ -31,6 +31,23 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include "ucontext_i.h"
 #include "unwind_i.h"
 
+#if defined(__linux__) && !defined(__GLIBC__)
+#include <stddef.h>
+#include "context_i.h"
+
+/* unw_getcontext() and the setcontext() used by unw_resume() are
+   getcontext.S and setcontext.S here.  The kernel fills in and reads the
+   context there, so the C library's ucontext_t must be the kernel's.  */
+_Static_assert (sizeof (ucontext_t) == PPC32_UC_SIZE,
+                "ucontext_t differs from the kernel's struct ucontext");
+_Static_assert (offsetof (ucontext_t, uc_regs) == PPC32_UC_REGS,
+                "unexpected ucontext_t layout");
+_Static_assert (offsetof (mcontext_t, gregs[1]) == PPC32_MC_GREG (1)
+                && offsetof (mcontext_t, gregs[NIP_IDX]) == PPC32_MC_NIP
+                && offsetof (mcontext_t, gregs[LINK_IDX]) == PPC32_MC_LINK,
+                "unexpected mcontext_t layout");
+#endif
+
 #ifdef UNW_REMOTE_ONLY
 
 /* unw_local_addr_space is a NULL pointer in this case.  */
