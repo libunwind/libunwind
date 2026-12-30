@@ -51,12 +51,12 @@ unw_create_addr_space (unw_accessors_t *a, int byte_order)
 
   as->acc = *a;
 
-  /* Default to little-endian for ARM.  */
-  if (byte_order == 0 || byte_order == UNW_LITTLE_ENDIAN)
-    as->big_endian = 0;
+  if (byte_order == 0)
+    /* use host default: */
+    as->big_endian = target_is_big_endian();
   else
-    as->big_endian = 1;
-  
+    as->big_endian = (byte_order == UNW_BIG_ENDIAN);
+
   return as;
 #endif
 }
