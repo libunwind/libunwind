@@ -28,7 +28,10 @@
 #include "unw_test.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "compiler.h"
 #include "libunwind.h"
@@ -104,6 +107,32 @@ test_function_name_shorter_than_buffer ()
                   "unexpected return value for function name shorter than buffer\n");
 }
 
+#ifdef MADV_DONTFORK
+/* The alignment keeps this function out of the first page of the text segment
+   for page sizes up to 64 KiB.  */
+static void NOINLINE __attribute__((aligned(65536)))
+test_function_in_split_mapping ()
+{
+  unw_context_t context;
+  unw_cursor_t cursor;
+  unw_word_t ip;
+  uintptr_t page_size = (uintptr_t)sysconf(_SC_PAGESIZE);
+
+  unw_getcontext(&context);
+  unw_init_local(&cursor, &context);
+  unw_get_reg(&cursor, UNW_REG_IP, &ip);
+
+  /* Give the page of this function a mapping of its own. */
+  if (madvise((void *)((uintptr_t)ip & ~(page_size - 1)), page_size, MADV_DONTFORK) != 0)
+    {
+      perror("madvise");
+      return;
+    }
+  UNW_TEST_ASSERT(trace_back_1 (__FUNCTION__, sizeof(__FUNCTION__)+1) == UNW_ESUCCESS,
+                  "unexpected return value for function in a split text mapping\n");
+}
+#endif
+
 
 int
 main (int argc, char **argv UNUSED)
@@ -112,6 +141,9 @@ main (int argc, char **argv UNUSED)
 
   test_function_name_shorter_than_buffer ();
   test_function_name_longer_than_buffer ();
+#ifdef MADV_DONTFORK
+  test_function_in_split_mapping ();
+#endif
 
   return UNW_TEST_EXIT_PASS;
 }

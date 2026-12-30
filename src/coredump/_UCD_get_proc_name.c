@@ -37,7 +37,7 @@ static int
 elf_w (CD_get_proc_name) (struct UCD_info *ui, unw_addr_space_t as, unw_word_t ip,
                           char *buf, size_t buf_len, unw_word_t *offp)
 {
-  unsigned long segbase;
+  Elf_W (Addr) load_offset;
   int ret;
 
   /* We're about to map an elf image.
@@ -51,8 +51,9 @@ elf_w (CD_get_proc_name) (struct UCD_info *ui, unw_addr_space_t as, unw_word_t i
   if (!cphdr)
     return -UNW_ENOINFO;
 
-  segbase = cphdr->p_vaddr;
-  ret = elf_w (get_proc_name_in_image) (as, &ui->edi.ei, segbase, ip, buf, buf_len, offp, ui);
+  load_offset = elf_w (get_load_offset) (&ui->edi.ei, cphdr->p_vaddr,
+                                         cphdr->p_mapoff, ip);
+  ret = elf_w (get_proc_name_in_image) (as, &ui->edi.ei, load_offset, ip, buf, buf_len, offp, ui);
   if (ret == -UNW_ENOINFO)
     {
       /* maybe symtab is stripped, try debuglink */
@@ -63,7 +64,7 @@ elf_w (CD_get_proc_name) (struct UCD_info *ui, unw_addr_space_t as, unw_word_t i
           ret = elf_w (load_debuginfo) (ucd_file->filename, &ei, 1);
           if (ret == 0)
             {
-              ret = elf_w (get_proc_name_in_image) (as, &ei, segbase, ip, buf, buf_len, offp, ui);
+              ret = elf_w (get_proc_name_in_image) (as, &ei, load_offset, ip, buf, buf_len, offp, ui);
               mi_munmap(ei.image, ei.size);
               ei.image = NULL;
             }
