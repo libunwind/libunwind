@@ -122,4 +122,50 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 	blr
 	FUNC_END stored_twice
 
+/* void call_not_followed (void)
+
+   Call not_followed() and use r31 as the frame pointer.  */
+	FUNC_BEGIN call_not_followed
+	.cfi_startproc
+	mflr	0
+	std	0, 16(1)
+	std	31, -8(1)
+	stdu	1, -144(1)
+	.cfi_def_cfa_offset 144
+	.cfi_offset 65, 16		/* lr */
+	.cfi_offset 31, -8		/* r31 */
+	mr	31, 1
+	.cfi_def_cfa_register 31
+	bl	not_followed
+	nop
+	addi	1, 31, 144
+	.cfi_def_cfa 1, 0
+	ld	0, 16(1)
+	mtlr	0
+	ld	31, -8(1)
+	blr
+	.cfi_endproc
+	FUNC_END call_not_followed
+
+/* void not_followed (void)
+
+   A function without unwind info that saves CR.  It changes r31 and then
+   calls check_main().  */
+	FUNC_BEGIN not_followed
+	mflr	0
+	mfcr	12
+	std	0, 16(1)
+	std	31, -8(1)
+	stw	12, 8(1)
+	stdu	1, -144(1)
+	li	31, 0
+	bl	check_main
+	nop
+	addi	1, 1, 144
+	ld	0, 16(1)
+	mtlr	0
+	ld	31, -8(1)
+	blr
+	FUNC_END not_followed
+
 	.section .note.GNU-stack,"",@progbits

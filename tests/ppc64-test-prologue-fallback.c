@@ -26,7 +26,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
    unw_step() follows the start of such a function to find the registers that
    it saved there.  stored_twice() in ppc64-test-prologue-fallback-asm.S
    stores the registers once more after that, when they have values of its
-   own, which are not the ones of the caller.  */
+   own, which are not the ones of the caller.
+
+   unw_step() does not follow a function that saves CR, like not_followed(),
+   so it does not know the registers of its caller.  This caller uses r31 as
+   its frame pointer, so the next step has to do without it.  */
 
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +45,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #define F31_VAL 31.5
 
 void call_stored_twice (long r30, long r31, double f31);
+void call_not_followed (void);
 void check_caller (void);
+void check_main (void);
 
 static const char *caller;
 static int nchecks;
@@ -63,7 +69,7 @@ check_reg (unw_cursor_t *c, const char *name, unw_regnum_t reg,
     }
 }
 
-/* The functions without unwind info call this.  */
+/* The functions that store the registers call this.  */
 void NOINLINE
 check_caller (void)
 {
@@ -103,12 +109,46 @@ check_caller (void)
     }
 }
 
+/* not_followed() calls this.  */
+void NOINLINE
+check_main (void)
+{
+  unw_context_t uc;
+  unw_cursor_t c;
+  unw_word_t off;
+  char name[64] = "";
+  int i, ret;
+
+  ++nchecks;
+  unw_getcontext (&uc);
+  unw_init_local (&c, &uc);
+
+  for (i = 1; i <= 3; ++i)
+    if ((ret = unw_step (&c)) <= 0)
+      {
+        fprintf (stderr, "FAILURE: %s: step %d returned %d\n", caller, i, ret);
+        ++nerrors;
+        return;
+      }
+
+  unw_get_proc_name (&c, name, sizeof (name), &off);
+  if (strcmp (name, "main") != 0)
+    {
+      fprintf (stderr, "FAILURE: %s: found '%s' instead of main()\n", caller,
+               name);
+      ++nerrors;
+    }
+}
+
 int
 main (void)
 {
   caller = "call_stored_twice";
   call_stored_twice (R30_VAL, R31_VAL, F31_VAL);
 
-  return nchecks == 1 && nerrors == 0 ? UNW_TEST_EXIT_PASS
+  caller = "call_not_followed";
+  call_not_followed ();
+
+  return nchecks == 2 && nerrors == 0 ? UNW_TEST_EXIT_PASS
                                       : UNW_TEST_EXIT_FAIL;
 }

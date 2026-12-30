@@ -136,7 +136,7 @@ static inline int
 dwarf_get (struct dwarf_cursor *c UNUSED, dwarf_loc_t loc, unw_word_t *val)
 {
   if (!DWARF_GET_LOC (loc))
-    return -1;
+    return -UNW_EBADREG;
   *val = *(unw_word_t *) DWARF_GET_LOC (loc);
   return 0;
 }
