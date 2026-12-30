@@ -119,6 +119,27 @@ sign_extend (uint32_t val, int bits)
 /* RA and the callee-saved GPRs: s0/fp, s1 and s2-s11.  */
 #define TRACKED_REGS    ((1u << 1) | (1u << 8) | (1u << 9) | (0x3ffu << 18))
 
+/* Register R is stored at CFA + OFF.  Only the first store saves the caller's
+   value.  Later ones store a value of the function itself.  */
+static void
+track_store (uint32_t r, int32_t off, uint32_t *mask, int32_t offset[32])
+{
+  if (TRACKED_REGS & ~*mask & (1u << r))
+    {
+      *mask |= 1u << r;
+      offset[r] = off;
+    }
+}
+
+/* Register R is loaded from CFA + OFF.  This restores the caller's value only
+   when it was saved there.  */
+static void
+track_load (uint32_t r, int32_t off, uint32_t *mask, const int32_t offset[32])
+{
+  if ((*mask & (1u << r)) && offset[r] == off)
+    *mask &= ~(1u << r);
+}
+
 /* For a function without unwind info, follow the straight-line code from
    its start to the IP, tracking how much stack it allocated and where it
    saved RA and the callee-saved registers, so the caller's SP and
@@ -189,18 +210,21 @@ scan_prologue (unw_cursor_t *cursor, int32_t *frame_size, uint32_t *saved,
 #else
               imm = (((h >> 9) & 0xf) << 2) | (((h >> 7) & 3) << 6);
 #endif
-              if (TRACKED_REGS & (1u << r))
-                {
-                  mask |= 1u << r;
-                  offset[r] = imm - size;
-                }
+              track_store (r, imm - size, &mask, offset);
             }
           else if ((h & 0xe003) == CINSN_L_SP)
             {
               r = (h >> 7) & 0x1f;
               if (r == 2)
                 return 0;                       /* load into sp */
-              mask &= ~(1u << r);
+#if __riscv_xlen == 64
+              imm = (((h >> 12) & 1) << 5) | (((h >> 5) & 3) << 3)
+                    | (((h >> 2) & 7) << 6);
+#else
+              imm = (((h >> 12) & 1) << 5) | (((h >> 4) & 7) << 2)
+                    | (((h >> 2) & 3) << 6);
+#endif
+              track_load (r, imm - size, &mask, offset);
             }
           else if ((h & 0xe003) == 0xa001       /* c.j */
                    || (h & 0xc003) == 0xc001)   /* c.beqz, c.bnez */
@@ -226,14 +250,10 @@ scan_prologue (unw_cursor_t *cursor, int32_t *frame_size, uint32_t *saved,
         {
           r = (insn >> 20) & 0x1f;
           imm = (((int32_t) insn >> 25) << 5) | ((insn >> 7) & 0x1f);
-          if (TRACKED_REGS & (1u << r))
-            {
-              mask |= 1u << r;
-              offset[r] = imm - size;
-            }
+          track_store (r, imm - size, &mask, offset);
         }
       else if ((insn & 0x000ff07f) == INSN_L_SP && rd != 2)
-        mask &= ~(1u << rd);
+        track_load (rd, ((int32_t) insn >> 20) - size, &mask, offset);
       else if (opcode == 0x6f || opcode == 0x67)  /* jal, jalr */
         {
           if (rd != 1)                          /* not a call */

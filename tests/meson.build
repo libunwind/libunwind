@@ -735,6 +735,18 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'ppc64-test-prologue-fallback',
+            'ppc64-test-prologue-fallback.c',
+            'ppc64-test-prologue-fallback-asm.S',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     elif target_machine.cpu_family() == 'x86_64'
         _exe = executable(
             'Gx64-test-dwarf-expressions',
@@ -922,6 +934,18 @@ if not unw_remote_only
             'Larm-test-debug-frame-bt',
             'Larm-test-debug-frame-bt.c',
             'ident.c',
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+    elif target_machine.cpu_family() in ['riscv32', 'riscv64']
+        _exe = executable(
+            'riscv-test-prologue-fallback',
+            'riscv-test-prologue-fallback.c',
+            'riscv-test-prologue-fallback-asm.S',
+            c_args: ['-DUNW_LOCAL_ONLY'],
             link_with: libunwind_lib,
             include_directories: _inc,
             dependencies: [libc_deps],

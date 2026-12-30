@@ -90,12 +90,16 @@ if ARCH_IA64
 			ia64-test-setjmp ia64-test-sig
 else #!ARCH_IA64
 if ARCH_PPC64
- check_PROGRAMS_arch += ppc64-test-altivec ppc64-test-plt
+ check_PROGRAMS_arch += ppc64-test-altivec ppc64-test-plt \
+			ppc64-test-prologue-fallback
 else  #!ARCH_PPC64
 if ARCH_X86_64
  check_PROGRAMS_arch +=	Gx64-test-dwarf-expressions Lx64-test-dwarf-expressions x64-unwind-badjmp-signal-frame \
 			x64-test-rbp-fallback
 endif #ARCH X86_64
+if ARCH_RISCV
+ check_PROGRAMS_arch += riscv-test-prologue-fallback
+endif #ARCH_RISCV
 endif #!ARCH_PPC64
 endif #!ARCH_IA64
 
@@ -301,6 +305,9 @@ ia64_test_dyn1_SOURCES = ia64-test-dyn1.c ia64-dyn-asm.S flush-cache.S \
 ppc64_test_altivec_SOURCES = ppc64-test-altivec.c  ppc64-test-altivec-utils.c
 ppc64_test_altivec_CFLAGS = $(AM_CFLAGS) -maltivec
 ppc64_test_plt_SOURCES = ppc64-test-plt.c
+ppc64_test_prologue_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+ppc64_test_prologue_fallback_SOURCES = ppc64-test-prologue-fallback.c \
+                                       ppc64-test-prologue-fallback-asm.S
 
 
 Gx64_test_dwarf_expressions_SOURCES =  Gx64-test-dwarf-expressions.c \
@@ -315,6 +322,10 @@ x64_test_rbp_fallback_SOURCES = x64-test-rbp-fallback.c \
 
 Garm_test_debug_frame_bt_SOURCES = Garm-test-debug-frame-bt.c ident.c
 Larm_test_debug_frame_bt_SOURCES = Larm-test-debug-frame-bt.c ident.c
+
+riscv_test_prologue_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+riscv_test_prologue_fallback_SOURCES = riscv-test-prologue-fallback.c \
+                                       riscv-test-prologue-fallback-asm.S
 
 Garm64_test_sve_signal_SOURCES = Garm64-test-sve-signal.c
 Larm64_test_sve_signal_SOURCES = Larm64-test-sve-signal.c
@@ -480,12 +491,15 @@ ia64_test_dyn1_LDADD = $(LIBUNWIND)
 ia64_test_sig_LDADD = $(LIBUNWIND)
 ppc64_test_altivec_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 ppc64_test_plt_LDADD = $(LIBUNWIND)
+ppc64_test_prologue_fallback_LDADD = $(LIBUNWIND_local)
 
 Gx64_test_dwarf_expressions_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Lx64_test_dwarf_expressions_LDADD = $(LIBUNWIND_local)
 
 Garm_test_debug_frame_bt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Larm_test_debug_frame_bt_LDADD = $(LIBUNWIND_local)
+
+riscv_test_prologue_fallback_LDADD = $(LIBUNWIND_local)
 
 Garm64_test_sve_signal_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Larm64_test_sve_signal_LDADD = $(LIBUNWIND_local)

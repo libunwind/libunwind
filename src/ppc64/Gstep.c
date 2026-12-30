@@ -197,7 +197,15 @@ is_unknown_save (uint32_t insn)
    function, LOOKUP_IP the address to look its start up by, SP its stack
    pointer and CFA its caller's.  The prologue stores the registers
    relative to r1, before or after the stdu that creates the frame; the
-   first branch after the stdu ends it.
+   first branch after the stdu ends it.  Only the first store of a register
+   saves the caller's value.  Later ones store a value of the function
+   itself.
+
+   A register that only some paths of the function use may be saved after
+   that branch, on those paths (separate shrink-wrapping in GCC).  Whether
+   the store has run is not known, so the register is unknown then.  A
+   store that is placed after IP is not seen, and the register is taken as
+   unchanged.
 
    Returns 1 if the prologue could be followed up to its end or the IP,
    and the locations of the registers that it saved have been set; the
@@ -213,7 +221,8 @@ find_saved_regs (struct cursor *c, unw_word_t ip, unw_word_t lookup_ip,
   unw_accessors_t *a = unw_get_accessors_int (c->dwarf.as);
   int validate = c->dwarf.as->validate;
   unw_word_t start, offp, addr;
-  int framed = 0, ret = 0;
+  uint32_t gprs = 0, fprs = 0;          /* the ones that were stored */
+  int framed = 0, branched = 0, ret = 0;
   char name[128];
 
   if (a->get_proc_name == NULL
@@ -224,7 +233,7 @@ find_saved_regs (struct cursor *c, unw_word_t ip, unw_word_t lookup_ip,
   start = lookup_ip - offp;
 
   c->dwarf.as->validate = 1;
-  for (addr = start; addr < start + 4 * 64; addr += 4)
+  for (addr = start; branched || addr < start + 4 * 64; addr += 4)
     {
       uint32_t insn, s, op;
       int32_t d;
@@ -245,26 +254,31 @@ find_saved_regs (struct cursor *c, unw_word_t ip, unw_word_t lookup_ip,
       else if ((insn & 0xfc1f0003) == 0xf8010000)     /* std rS, d(r1) */
         {
           d = (int16_t) (insn & 0xfffc);
-          if (s >= 14)
+          if (s >= 14 && !(gprs & (1u << s)))
             c->dwarf.loc[UNW_PPC64_R0 + s] =
-              DWARF_LOC ((framed ? sp : cfa) + d, 0);
+              branched ? DWARF_NULL_LOC
+                       : DWARF_LOC ((framed ? sp : cfa) + d, 0);
+          gprs |= 1u << s;
         }
       else if ((insn & 0xfc1f0000) == 0xd8010000)     /* stfd fS, d(r1) */
         {
           d = (int16_t) (insn & 0xffff);
-          if (s >= 14)
+          if (s >= 14 && !(fprs & (1u << s)))
             c->dwarf.loc[UNW_PPC64_F0 + s] =
-              DWARF_LOC ((framed ? sp : cfa) + d, 0);
+              branched ? DWARF_NULL_LOC
+                       : DWARF_LOC ((framed ? sp : cfa) + d, 0);
+          fprs |= 1u << s;
         }
       else if (op == 16 || op == 18
                || (op == 19 && (((insn >> 1) & 0x3ff) == 16      /* bclr */
                                 || ((insn >> 1) & 0x3ff) == 528  /* bcctr */
                                 || ((insn >> 1) & 0x3ff) == 560))) /* bctar */
         {
-          ret = framed;
-          break;
+          if (!framed)
+            break;
+          branched = 1;
         }
-      else if (is_unknown_save (insn))
+      else if (!branched && is_unknown_save (insn))
         break;
     }
   c->dwarf.as->validate = validate;
