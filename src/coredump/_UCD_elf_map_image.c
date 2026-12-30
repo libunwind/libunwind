@@ -34,6 +34,7 @@ static coredump_phdr_t *
 CD_elf_map_image(struct UCD_info *ui, coredump_phdr_t *phdr)
 {
   struct elf_image *ei = &ui->edi.ei;
+  ucd_file_t *ucd_file = NULL;
 
   if (phdr->p_backing_file_index == ucd_file_no_index)
     {
@@ -62,7 +63,7 @@ CD_elf_map_image(struct UCD_info *ui, coredump_phdr_t *phdr)
           mi_munmap(remainder_base, remainder_len);
         }
     } else {
-      ucd_file_t *ucd_file = ucd_file_table_at(&ui->ucd_file_table, phdr->p_backing_file_index);
+      ucd_file = ucd_file_table_at(&ui->ucd_file_table, phdr->p_backing_file_index);
       if (ucd_file == NULL)
         return NULL;
       /* addr, length, prot, flags, fd, fd_offset */
@@ -72,12 +73,25 @@ CD_elf_map_image(struct UCD_info *ui, coredump_phdr_t *phdr)
       ei->size = ucd_file->size;
     }
 
+  /* Record whether the image is a mapping of the core file, which the context
+   * owns, or one borrowed from the backing-file table.
+   */
+  ui->edi_image_borrowed = (ucd_file != NULL);
+
   /* Check ELF header for sanity */
   if (!elf_w(valid_object)(ei))
     {
-      mi_munmap(ei->image, ei->size);
+      if (ucd_file != NULL)
+        /* Drop a borrowed mapping through its owner.  Unmapping it here would
+         * leave the table handing the same address out again and unmapping
+         * the range a second time in ucd_file_table_dispose().
+         */
+        ucd_file_unmap (ucd_file);
+      else
+        mi_munmap(ei->image, ei->size);
       ei->image = NULL;
       ei->size = 0;
+      ui->edi_image_borrowed = 0;
       return NULL;
     }
 

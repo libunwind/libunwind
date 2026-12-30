@@ -52,10 +52,7 @@ get_unwind_info(struct UCD_info *ui, unw_addr_space_t as, unw_word_t ip)
        && ip >= ui->edi.di_debug.start_ip && ip < ui->edi.di_debug.end_ip))
     return 0;
 
-  /* The invalidate_edi call unmaps memory it doesn't own, so just null it out
-     instead. */
-  ui->edi.ei.image = NULL;
-  invalidate_edi (&ui->edi);
+  _UCD_invalidate_edi (ui);
 
   /* Used to be tdep_get_elf_image() in ptrace unwinding code */
   coredump_phdr_t *phdr = _UCD_get_elf_image(ui, ip);

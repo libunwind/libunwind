@@ -33,7 +33,7 @@ _UCD_destroy (struct UCD_info *ui)
     close(ui->coredump_fd);
   free(ui->coredump_filename);
 
-  invalidate_edi (&ui->edi);
+  _UCD_invalidate_edi (ui);
 
   ucd_file_table_dispose(&ui->ucd_file_table);
 

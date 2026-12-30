@@ -46,9 +46,7 @@ get_list_addr (unw_addr_space_t as, unw_word_t *dil_addr, void *arg,
                                          phdr->p_backing_file_index)))
         continue;
 
-      /* The image belongs to the file table; see _UCD_find_proc_info().  */
-      ui->edi.ei.image = NULL;
-      invalidate_edi (&ui->edi);
+      _UCD_invalidate_edi (ui);
 
       if (!_UCD_get_elf_image (ui, phdr->p_vaddr))
         continue;
@@ -66,8 +64,7 @@ get_list_addr (unw_addr_space_t as, unw_word_t *dil_addr, void *arg,
             }
         }
     }
-  ui->edi.ei.image = NULL;
-  invalidate_edi (&ui->edi);
+  _UCD_invalidate_edi (ui);
   *countp = count;
   return 0;
 }
