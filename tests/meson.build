@@ -908,10 +908,20 @@ if not unw_remote_only
         test(_exe.name(), _exe, env: _env)
     elif target_machine.cpu_family() in ['mips', 'mips64']
         _exe = executable(
-            'mips-test-resume',
+            'Lmips-test-resume',
             'mips-test-resume.c',
             c_args: ['-DUNW_LOCAL_ONLY'],
             link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'Gmips-test-resume',
+            'mips-test-resume.c',
+            link_with: [libunwind_generic_lib, libunwind_lib],
             include_directories: _inc,
             dependencies: [libc_deps],
             override_options: _opts,

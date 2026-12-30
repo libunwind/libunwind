@@ -131,7 +131,7 @@ dwarf_put (struct dwarf_cursor *c UNUSED, dwarf_loc_t loc, unw_word_t val)
 {
   if (!DWARF_GET_LOC (loc))
     return -1;
-  *(mips_reg_t *) (intptr_t) DWARF_GET_LOC (loc) = val;
+  *(mips_reg_t *) (intptr_t) DWARF_GET_LOC (loc) = (intptr_t) val;
   return 0;
 }
 
@@ -307,6 +307,20 @@ dwarf_put (struct dwarf_cursor *c, dwarf_loc_t loc, unw_word_t val)
                                      1, c->as_arg);
   else if (c->as->abi == UNW_MIPS_ABI_O32)
     return write_s32 (c, DWARF_GET_MEM_LOC (loc), &val);
+  else if (c->as->abi == UNW_MIPS_ABI_N32 && sizeof (unw_word_t) == 4)
+    {
+      /* The register has 64 bits, so also write its sign.  */
+      unw_word_t addr = DWARF_GET_MEM_LOC (loc);
+      unw_word_t sign = (int32_t) val < 0 ? UNW_WORD_MAX : 0;
+      int low = tdep_big_endian (c->as) ? 4 : 0;
+      int ret;
+
+      ret = (*c->as->acc.access_mem) (c->as, addr + low, &val, 1, c->as_arg);
+      if (ret < 0)
+        return ret;
+      return (*c->as->acc.access_mem) (c->as, addr + 4 - low, &sign, 1,
+                                       c->as_arg);
+    }
   else
     return (*c->as->acc.access_mem) (c->as, DWARF_GET_MEM_LOC (loc), &val,
                                      1, c->as_arg);

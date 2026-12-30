@@ -125,7 +125,7 @@ access_reg (unw_addr_space_t as UNUSED, unw_regnum_t reg, unw_word_t *val, int w
      extension so setcontext() restores the correct value.  */
   if (write)
     {
-      *(unsigned long long *) addr = (long long) (mips_reg_t) *val;
+      *(unsigned long long *) addr = (long long) (intptr_t) *val;
       Debug (12, "%s <- %llx\n", unw_regname (reg), (long long) *val);
     }
   else
