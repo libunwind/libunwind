@@ -70,6 +70,17 @@ intern_regions (unw_addr_space_t as, unw_accessors_t *a,
       || (ret = fetch32 (as, a, addr, (int32_t *) &op_count, arg)) < 0)
     return ret;
 
+  /* op_count comes from the target, and _U_dyn_region_info_size() multiplies
+     it by the size of an op in size_t, which wraps where size_t is 32 bits.
+     Refuse a count the allocation below cannot cover, so the op array always
+     has room for the ops the loop goes on to read.  */
+  if ((size_t) op_count > ((SIZE_MAX - offsetof (unw_dyn_region_info_t, op))
+                           / sizeof (unw_dyn_op_t)))
+    {
+      Debug (1, "region op count %u too large\n", (unsigned int) op_count);
+      return -UNW_EINVAL;
+    }
+
   region = calloc (1, _U_dyn_region_info_size (op_count));
   if (!region)
     {
