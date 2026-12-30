@@ -941,7 +941,12 @@ elf_w (find_build_id_path) (const struct elf_image *ei, char *path, unsigned pat
           unsigned j;
 
           /* The note sizes come from the file: keep name and desc inside the
-             segment, as _UCD_elf_visit_notes() does for core file notes. */
+             segment, as _UCD_elf_visit_notes() does for core file notes.
+             UNW_ALIGN() rounds in size_t, which wraps to a small value on a
+             32-bit target for a size within three bytes of UINT32_MAX, so
+             bound the sizes themselves before the rounded-up ones.  */
+          if (namesz > avail || descsz > avail - namesz)
+            break;
           if (nameasz > avail || descasz > avail - nameasz)
             break;
 
@@ -954,11 +959,11 @@ elf_w (find_build_id_path) (const struct elf_image *ei, char *path, unsigned pat
             continue;
 
           /* Validate that we have enough space */
-          if (path_len < (sizeof(prefix) +     /* Path prefix inc NULL */
-                          2 +                  /* Subdirectory         */
-                          1 +                  /* Directory separator  */
-                          (2 * (descsz - 1)) + /* Leaf filename        */
-                          6))                  /* .debug extension     */
+          if (path_len < (sizeof(prefix) +              /* Path prefix inc NULL */
+                          2 +                           /* Subdirectory         */
+                          1 +                           /* Directory separator  */
+                          (2 * (size_t) (descsz - 1)) + /* Leaf filename        */
+                          6))                           /* .debug extension     */
             return -1;
 
           memcpy(path, prefix, sizeof(prefix));
