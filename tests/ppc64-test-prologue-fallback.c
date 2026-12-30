@@ -26,7 +26,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
    unw_step() follows the start of such a function to find the registers that
    it saved there.  stored_twice() in ppc64-test-prologue-fallback-asm.S
    stores the registers once more after that, when they have values of its
-   own, which are not the ones of the caller.
+   own, which are not the ones of the caller.  stored_late() saves two
+   registers behind a branch, so unw_step() may not know them.
 
    unw_step() does not follow a function that saves CR, like not_followed(),
    so it does not know the registers of its caller.  This caller uses r31 as
@@ -45,22 +46,24 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #define F31_VAL 31.5
 
 void call_stored_twice (long r30, long r31, double f31);
+void call_stored_late (long r30, long r31, double f31);
 void call_not_followed (void);
 void check_caller (void);
 void check_main (void);
 
 static const char *caller;
+static int late;                /* r30 and f31 may be unknown */
 static int nchecks;
 static int nerrors;
 
 static void
 check_reg (unw_cursor_t *c, const char *name, unw_regnum_t reg,
-           unw_word_t expected)
+           unw_word_t expected, int may_be_unknown)
 {
   unw_word_t val = 0;
   int ret = unw_get_reg (c, reg, &val);
 
-  if (ret != 0 || val != expected)
+  if (ret != 0 ? !may_be_unknown : val != expected)
     {
       fprintf (stderr, "FAILURE: %s: %s is %#lx (%d), expected %#lx\n",
                caller, name, (unsigned long) val, ret,
@@ -97,11 +100,11 @@ check_caller (void)
       return;
     }
 
-  check_reg (&c, "r30", UNW_PPC64_R30, R30_VAL);
-  check_reg (&c, "r31", UNW_PPC64_R31, R31_VAL);
+  check_reg (&c, "r30", UNW_PPC64_R30, R30_VAL, late);
+  check_reg (&c, "r31", UNW_PPC64_R31, R31_VAL, 0);
 
   ret = unw_get_fpreg (&c, UNW_PPC64_F31, &fpval);
-  if (ret != 0 || fpval != F31_VAL)
+  if (ret != 0 ? !late : fpval != F31_VAL)
     {
       fprintf (stderr, "FAILURE: %s: f31 is %g (%d), expected %g\n", caller,
                fpval, ret, F31_VAL);
@@ -149,6 +152,10 @@ main (void)
   caller = "call_not_followed";
   call_not_followed ();
 
-  return nchecks == 2 && nerrors == 0 ? UNW_TEST_EXIT_PASS
+  caller = "call_stored_late";
+  late = 1;
+  call_stored_late (R30_VAL, R31_VAL, F31_VAL);
+
+  return nchecks == 3 && nerrors == 0 ? UNW_TEST_EXIT_PASS
                                       : UNW_TEST_EXIT_FAIL;
 }

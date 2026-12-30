@@ -92,6 +92,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 	.endm
 
 	CALLER	call_stored_twice, stored_twice
+	CALLER	call_stored_late, stored_late
 
 /* void stored_twice (void)
 
@@ -121,6 +122,30 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 	lfd	31, -8(1)
 	blr
 	FUNC_END stored_twice
+
+/* void stored_late (void)
+
+   A function without unwind info.  It saves r30 and f31 only on the path that
+   changes them, and then calls check_caller().  It does not use r31.  */
+	FUNC_BEGIN stored_late
+	mflr	0
+	std	0, 16(1)
+	stdu	1, -144(1)
+	cmpdi	1, 0
+	beq	1f			/* never taken */
+	std	30, 112(1)
+	stfd	31, 120(1)
+	li	30, 0
+	fneg	31, 31
+	bl	check_caller
+	nop
+	ld	30, 112(1)
+	lfd	31, 120(1)
+1:	addi	1, 1, 144
+	ld	0, 16(1)
+	mtlr	0
+	blr
+	FUNC_END stored_late
 
 /* void call_not_followed (void)
 
