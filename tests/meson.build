@@ -713,7 +713,18 @@ if not unw_remote_only
         test(_exe.name(), _exe, env: _env)
     endif
 
-    if target_machine.cpu_family() == 'ppc64'
+    if target_machine.cpu_family() == 'ppc'
+        _exe = executable(
+            'ppc32-test-resume',
+            'ppc32-test-resume.c',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+    elif target_machine.cpu_family() == 'ppc64'
         _exe = executable(
             'ppc64-test-plt',
             'ppc64-test-plt.c',

@@ -177,6 +177,7 @@ dwarf_getfp (struct dwarf_cursor *c, dwarf_loc_t loc, unw_fpreg_t * val)
 {
   unw_word_t *valp = (unw_word_t *) val;
   unw_word_t addr;
+  int ret;
 
   if (DWARF_IS_NULL_LOC (loc))
     return -UNW_EBADREG;
@@ -191,7 +192,11 @@ dwarf_getfp (struct dwarf_cursor *c, dwarf_loc_t loc, unw_fpreg_t * val)
     }
 
   addr = DWARF_GET_MEM_LOC (loc);
-  return (*c->as->acc.access_mem) (c->as, addr + 0, valp, 0, c->as_arg);
+  if ((ret = (*c->as->acc.access_mem) (c->as, addr + 0, valp,
+                                       0, c->as_arg)) < 0)
+    return ret;
+
+  return (*c->as->acc.access_mem) (c->as, addr + 4, valp + 1, 0, c->as_arg);
 }
 
 static inline int
@@ -199,6 +204,7 @@ dwarf_putfp (struct dwarf_cursor *c, dwarf_loc_t loc, unw_fpreg_t val)
 {
   unw_word_t *valp = (unw_word_t *) & val;
   unw_word_t addr;
+  int ret;
 
   if (DWARF_IS_NULL_LOC (loc))
     return -UNW_EBADREG;
@@ -213,7 +219,11 @@ dwarf_putfp (struct dwarf_cursor *c, dwarf_loc_t loc, unw_fpreg_t val)
     }
 
   addr = DWARF_GET_MEM_LOC (loc);
-  return (*c->as->acc.access_mem) (c->as, addr + 0, valp, 1, c->as_arg);
+  if ((ret = (*c->as->acc.access_mem) (c->as, addr + 0, valp,
+                                       1, c->as_arg)) < 0)
+    return ret;
+
+  return (*c->as->acc.access_mem) (c->as, addr + 4, valp + 1, 1, c->as_arg);
 }
 
 static inline int
