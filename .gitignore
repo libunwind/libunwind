@@ -87,6 +87,7 @@ tests/ia64-test-dyn1
 tests/ia64-test-sig
 tests/ppc64-test-altivec
 tests/ppc64-test-plt
+tests/ppc64-test-prologue-fallback
 tests/[GL]x64-test-dwarf-expressions
 tests/x64-unwind-badjmp-signal-frame
 tests/[GL]arm64-test-sve-signal

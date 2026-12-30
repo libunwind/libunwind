@@ -90,7 +90,8 @@ if ARCH_IA64
 			ia64-test-setjmp ia64-test-sig
 else #!ARCH_IA64
 if ARCH_PPC64
- check_PROGRAMS_arch += ppc64-test-altivec ppc64-test-plt
+ check_PROGRAMS_arch += ppc64-test-altivec ppc64-test-plt \
+			ppc64-test-prologue-fallback
 else  #!ARCH_PPC64
 if ARCH_X86_64
  check_PROGRAMS_arch +=	Gx64-test-dwarf-expressions Lx64-test-dwarf-expressions x64-unwind-badjmp-signal-frame \
@@ -304,6 +305,9 @@ ia64_test_dyn1_SOURCES = ia64-test-dyn1.c ia64-dyn-asm.S flush-cache.S \
 ppc64_test_altivec_SOURCES = ppc64-test-altivec.c  ppc64-test-altivec-utils.c
 ppc64_test_altivec_CFLAGS = $(AM_CFLAGS) -maltivec
 ppc64_test_plt_SOURCES = ppc64-test-plt.c
+ppc64_test_prologue_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+ppc64_test_prologue_fallback_SOURCES = ppc64-test-prologue-fallback.c \
+                                       ppc64-test-prologue-fallback-asm.S
 
 
 Gx64_test_dwarf_expressions_SOURCES =  Gx64-test-dwarf-expressions.c \
@@ -487,6 +491,7 @@ ia64_test_dyn1_LDADD = $(LIBUNWIND)
 ia64_test_sig_LDADD = $(LIBUNWIND)
 ppc64_test_altivec_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 ppc64_test_plt_LDADD = $(LIBUNWIND)
+ppc64_test_prologue_fallback_LDADD = $(LIBUNWIND_local)
 
 Gx64_test_dwarf_expressions_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Lx64_test_dwarf_expressions_LDADD = $(LIBUNWIND_local)
