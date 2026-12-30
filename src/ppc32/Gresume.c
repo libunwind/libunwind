@@ -41,8 +41,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #define _UCONTEXT_UC_REGS(uc) (uc)->uc_regs
 #endif
 
-/* Offset of oldmask within struct sigcontext (see Gstep.c).  */
-#define SIGCONTEXT_OLDMASK  24
+/* Offsets of the two halves of the signal mask within struct sigcontext
+   (see Gstep.c).  The kernel saves the upper one in _unused[3].  */
+#define SIGCONTEXT_OLDMASK     24
+#define SIGCONTEXT_OLDMASK_HI  12
 
 HIDDEN inline int
 ppc32_local_resume (unw_addr_space_t as UNUSED, unw_cursor_t *cursor, void *arg UNUSED)
@@ -98,17 +100,17 @@ ppc32_local_resume (unw_addr_space_t as UNUSED, unw_cursor_t *cursor, void *arg 
   else if (unlikely (c->sigcontext_format == PPC_SCF_LINUX_SIGFRAME))
     {
       /* Non-RT (legacy) signal frame.  There is no ucontext_t here --
-         just a struct sigcontext with an oldmask field holding the
-         pre-handler signal mask (low 32 bits) and a pointer to a
-         struct pt_regs with the saved register state.
+         just a struct sigcontext with the pre-handler signal mask and
+         a pointer to a struct pt_regs with the saved register state.
 
-         Restore the signal mask from oldmask so pending signals that
-         were blocked by the handler can be delivered after resume,
-         then setcontext() on the handler's ucontext (which has been
-         populated by establish_machine_state with the cursor's
-         register state, including the target IP).  */
+         Restore the signal mask so pending signals that were blocked
+         by the handler can be delivered after resume, then setcontext()
+         on the handler's ucontext (which has been populated by
+         establish_machine_state with the cursor's register state,
+         including the target IP).  The kernel sets the mask of that
+         context too, so it must not be the one of the handler.  */
       unw_word_t sigcontext = c->sigcontext_addr;
-      unw_word_t oldmask = 0;
+      unw_word_t oldmask[2] = { 0, 0 };
       sigset_t mask;
       unw_addr_space_t as_local = c->dwarf.as;
       unw_accessors_t *a = unw_get_accessors_int (as_local);
@@ -116,16 +118,21 @@ ppc32_local_resume (unw_addr_space_t as UNUSED, unw_cursor_t *cursor, void *arg 
       int ret;
 
       ret = (*a->access_mem) (as_local, sigcontext + SIGCONTEXT_OLDMASK,
-                              &oldmask, 0, arg_local);
+                              &oldmask[0], 0, arg_local);
+      if (ret >= 0)
+        ret = (*a->access_mem) (as_local, sigcontext + SIGCONTEXT_OLDMASK_HI,
+                                &oldmask[1], 0, arg_local);
 
-      Debug (8, "resuming at ip=%lx via setcontext(), oldmask=%lx\n",
-             (unsigned long) c->dwarf.ip, (unsigned long) oldmask);
+      Debug (8, "resuming at ip=%lx via setcontext(), oldmask=%lx %lx\n",
+             (unsigned long) c->dwarf.ip, (unsigned long) oldmask[0],
+             (unsigned long) oldmask[1]);
 
       if (ret >= 0)
         {
           sigemptyset (&mask);
-          memcpy (&mask, &oldmask, sizeof (oldmask));
+          memcpy (&mask, oldmask, sizeof (oldmask));
           sigprocmask (SIG_SETMASK, &mask, NULL);
+          uc->uc_sigmask = mask;
         }
       else
         {

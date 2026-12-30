@@ -103,6 +103,10 @@ if ARCH_ARM
   check_PROGRAMS_arch += Garm-test-debug-frame-bt Larm-test-debug-frame-bt
 endif
 
+if ARCH_PPC32
+  check_PROGRAMS_arch += ppc32-test-resume
+endif
+
 if ARCH_AARCH64
   check_PROGRAMS_arch += Garm64-test-sve-signal Larm64-test-sve-signal   \
                          aarch64-test-plt \
@@ -298,6 +302,8 @@ Lia64_test_nat_SOURCES = Lia64-test-nat.c ia64-test-nat-asm.S
 Gia64_test_nat_SOURCES = Gia64-test-nat.c ia64-test-nat-asm.S
 ia64_test_dyn1_SOURCES = ia64-test-dyn1.c ia64-dyn-asm.S flush-cache.S \
 				flush-cache.h
+ppc32_test_resume_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+ppc32_test_resume_SOURCES = ppc32-test-resume.c
 ppc64_test_altivec_SOURCES = ppc64-test-altivec.c  ppc64-test-altivec-utils.c
 ppc64_test_altivec_CFLAGS = $(AM_CFLAGS) -maltivec
 ppc64_test_plt_SOURCES = ppc64-test-plt.c
@@ -478,6 +484,7 @@ Lia64_test_rbs_LDADD = $(LIBUNWIND_local)
 Lia64_test_readonly_LDADD = $(LIBUNWIND_local)
 ia64_test_dyn1_LDADD = $(LIBUNWIND)
 ia64_test_sig_LDADD = $(LIBUNWIND)
+ppc32_test_resume_LDADD = $(LIBUNWIND_local)
 ppc64_test_altivec_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 ppc64_test_plt_LDADD = $(LIBUNWIND)
 
