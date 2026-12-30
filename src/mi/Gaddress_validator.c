@@ -36,8 +36,9 @@ unw_address_is_valid(UNUSED unw_word_t addr, UNUSED size_t len)
 #else /* !UNW_REMOTE_ONLY */
 
 /* Each check uses a private pipe, closed before returning: no descriptors leak
- * or are shared between threads, the reader cannot disappear (no SIGPIPE), and
- * reused application descriptors are never written.  pipe2(), write() and
+ * or are shared between threads, the reader cannot disappear unless another
+ * thread wrongly closes it (see _write_validate()), and reused application
+ * descriptors are never written.  pipe2(), write() and
  * close() are async-signal-safe and avoid socket syscalls that seccomp may block. */
 static int
 _open_pipe (int fds[2])
@@ -55,16 +56,21 @@ _open_pipe (int fds[2])
 }
 
 
-/* Return whether addr is readable by writing one byte from it into a pipe;
-   the write fails with EFAULT if it is not.  */
-static bool
-_write_validate (unw_word_t addr)
+/* Write one byte from addr into a fresh pipe.  Return 1 if the write
+   succeeded, 0 if it failed with EFAULT, and -1 if the probe could not be
+   made at all.  */
+static int
+_write_probe (unw_word_t addr)
 {
   int fds[2];
   long ret;
+  int err;
 
   if (_open_pipe (fds) != 0)
-    return false;
+    {
+      Debug (1, "pipe failed: errno=%d\n", errno);
+      return -1;
+    }
 
   do
     {
@@ -76,9 +82,37 @@ _write_validate (unw_word_t addr)
 #endif
     }
   while (ret < 0 && errno == EINTR);
+  err = errno;
 
   close (fds[0]);
   close (fds[1]);
+
+  if (ret > 0)
+    return 1;
+  if (ret < 0 && err == EFAULT)
+    return 0;
+  Debug (1, "write(%#lx) failed: ret=%ld errno=%d\n", (long) addr, ret, err);
+  return -1;
+}
+
+
+/* Return whether addr is readable by writing one byte from it into a pipe.
+
+   Only EFAULT means the address is unreadable.  Any other failure means the
+   byte was never read: for example the write fails with EPIPE when another
+   thread closes the read end of our pipe by mistake (a double close() of a
+   descriptor number it no longer owns), or pipe() fails with EMFILE.  Retry
+   those with a fresh pipe a few times before giving up, so that a fault
+   elsewhere in the process does not make a valid address look invalid.  */
+static bool
+_write_validate (unw_word_t addr)
+{
+  enum { MAX_PROBES = 3 };
+  int i, ret = -1;
+
+  for (i = 0; i < MAX_PROBES && ret < 0; i++)
+    ret = _write_probe (addr);
+
   return ret > 0;
 }
 
