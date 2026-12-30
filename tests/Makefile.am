@@ -99,6 +99,10 @@ endif #ARCH X86_64
 endif #!ARCH_PPC64
 endif #!ARCH_IA64
 
+if ARCH_X86
+  check_PROGRAMS_arch += x86-test-ebp-fallback
+endif
+
 if ARCH_ARM
   check_PROGRAMS_arch += Garm-test-debug-frame-bt Larm-test-debug-frame-bt
 endif
@@ -313,6 +317,10 @@ x64_test_rbp_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
 x64_test_rbp_fallback_SOURCES = x64-test-rbp-fallback.c \
                                 x64-test-rbp-fallback-asm.S
 
+x86_test_ebp_fallback_CFLAGS = $(AM_CFLAGS) -DUNW_LOCAL_ONLY
+x86_test_ebp_fallback_SOURCES = x86-test-ebp-fallback.c \
+                                x86-test-ebp-fallback-asm.S
+
 Garm_test_debug_frame_bt_SOURCES = Garm-test-debug-frame-bt.c ident.c
 Larm_test_debug_frame_bt_SOURCES = Larm-test-debug-frame-bt.c ident.c
 
@@ -413,6 +421,7 @@ Gtest_bt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_concurrent_LDADD = $(LIBUNWIND) $(LIBUNWIND_local) $(PTHREADS_LIB)
 x64_unwind_badjmp_signal_frame_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 x64_test_rbp_fallback_LDADD = $(LIBUNWIND_local)
+x86_test_ebp_fallback_LDADD = $(LIBUNWIND_local)
 Gtest_dyn1_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_exc_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_get_proc_name_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
