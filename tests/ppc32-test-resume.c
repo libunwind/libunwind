@@ -21,9 +21,9 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 
-/* Check the signal mask after unw_resume().  On 32-bit PowerPC, a signal
-   handler gets another kind of signal frame when it is installed with
-   SA_SIGINFO, so test both.  */
+/* Check the signal mask and the FPU registers after unw_resume().  On 32-bit
+   PowerPC, a signal handler gets another kind of signal frame when it is
+   installed with SA_SIGINFO, so test both.  */
 
 #include <signal.h>
 #include <stdio.h>
@@ -35,6 +35,24 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 
 #include <libunwind.h>
 
+/* The lower halves of the values differ too, so the test also fails when both
+   registers get the same garbage there.  */
+static const double good[2] = { 0.1, 0.3 };
+static const double bad[2] = { -1.0, -2.0 };
+
+/* f30 and f31 are preserved across a function call.  */
+#ifndef __NO_FPRS__
+# define SET_FPREGS(val) \
+  __asm__ volatile ("lfd 30, 0(%0); lfd 31, 8(%0)" \
+                    : : "b" (val) : "fr30", "fr31", "memory")
+# define GET_FPREGS(val) \
+  __asm__ volatile ("stfd 30, 0(%0); stfd 31, 8(%0)" \
+                    : : "b" (val) : "memory")
+#else
+# define SET_FPREGS(val) (void) (val)
+# define GET_FPREGS(val) memcpy (val, good, sizeof (good))
+#endif
+
 static int nerrors;
 
 /* Go up by STEPS frames and continue there.  */
@@ -44,6 +62,9 @@ resume (int steps)
   unw_context_t uc;
   unw_cursor_t c;
   int i;
+
+  /* The end of this function would restore them, but it is skipped.  */
+  SET_FPREGS (bad);
 
   if (unw_getcontext (&uc) != 0 || unw_init_local (&c, &uc) != 0)
     exit (UNW_TEST_EXIT_HARD_ERROR);
@@ -89,6 +110,7 @@ send_signal (void)
 static void NOINLINE
 check (const char *name, void (*volatile func) (void))
 {
+  double val[2];
   sigset_t mask;
   int i;
 
@@ -98,7 +120,17 @@ check (const char *name, void (*volatile func) (void))
   sigaddset (&mask, SIGRTMIN);
   sigprocmask (SIG_SETMASK, &mask, NULL);
 
+  SET_FPREGS (good);
   func ();
+  GET_FPREGS (val);
+
+  for (i = 0; i < 2; ++i)
+    if (val[i] != good[i])
+      {
+        fprintf (stderr, "FAILURE: %s: f%d is %.17g, expected %.17g\n", name,
+                 30 + i, val[i], good[i]);
+        nerrors++;
+      }
 
   sigprocmask (SIG_BLOCK, NULL, &mask);
   for (i = 1; i <= SIGRTMAX; ++i)

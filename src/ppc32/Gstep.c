@@ -238,7 +238,7 @@ signal_frame:
       /* Restore FPRs from the signal context.  FP regs are 8 bytes each. */
       for (i = 0; i < 32; i++)
         c->dwarf.loc[UNW_PPC32_F0 + i] =
-          DWARF_FPREG_LOC (&c->dwarf, uc_regs + FREGS_R0 + (i * 8));
+          DWARF_LOC (uc_regs + FREGS_R0 + (i * 8), 0);
 
       c->dwarf.pi_valid = 0;
       c->dwarf.use_prev_instr = 0;
@@ -312,7 +312,7 @@ signal_frame_nonrt:
       /* Restore FPRs from the mcontext's fpregs (contiguous with gregs). */
       for (i = 0; i < 32; i++)
         c->dwarf.loc[UNW_PPC32_F0 + i] =
-          DWARF_FPREG_LOC (&c->dwarf, uc_regs + FREGS_R0 + (i * 8));
+          DWARF_LOC (uc_regs + FREGS_R0 + (i * 8), 0);
 
       c->dwarf.pi_valid = 0;
       c->dwarf.use_prev_instr = 0;
