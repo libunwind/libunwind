@@ -118,8 +118,15 @@ load_debug_frame (const char *file, char **buf, size_t *bufsize, int is_local)
     return ret;
 
   shdr = elf_w (find_section) (&ei, ".debug_frame");
-  if (!shdr ||
-      (shdr->sh_offset + shdr->sh_size > ei.size))
+  if (!shdr)
+    {
+      /* Let the caller remember this, else it reads the file every time.  */
+      mi_munmap(ei.image, ei.size);
+      *buf = NULL;
+      *bufsize = 0;
+      return 0;
+    }
+  if (shdr->sh_offset + shdr->sh_size > ei.size)
     {
       mi_munmap(ei.image, ei.size);
       return 1;
