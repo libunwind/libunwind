@@ -353,7 +353,11 @@ dwarf_extract_proc_info_from_fde (unw_addr_space_t as, unw_accessors_t *a,
         {
           if ((ret = dwarf_readu16 (as, a, &addr, &dci.abi, arg)) < 0
               || (ret = dwarf_readu16 (as, a, &addr, &dci.tag, arg)) < 0)
-            return ret;
+            {
+              mempool_free (&dwarf_cie_info_pool, pi->unwind_info);
+              pi->unwind_info = NULL;
+              return ret;
+            }
           Debug (13, "Found ABI marker = (abi=%u, tag=%u)\n",
                  dci.abi, dci.tag);
         }
