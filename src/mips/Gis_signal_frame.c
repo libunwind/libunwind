@@ -75,6 +75,11 @@ unw_is_signal_frame (unw_cursor_t *cursor)
 
   ip = c->dwarf.ip;
 
+  /* The address of MIPS16 and microMIPS code is odd.  The checks below look
+     for normal MIPS code, and their loads would be unaligned.  */
+  if (ip & 1)
+    return 0;
+
   /* syscall */
   if ((ret = read_mips_instr (as, a, ip + 4, &w1, arg)) < 0)
     return 0;

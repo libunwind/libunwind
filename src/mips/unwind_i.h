@@ -35,6 +35,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #define mips_local_resume               UNW_OBJ(local_resume)
 #define mips_local_addr_space_init      UNW_OBJ(local_addr_space_init)
 
+/* Resume with libunwind's own setcontext(), see setcontext.S.  */
+#define setcontext                      UNW_ARCH_OBJ(setcontext)
+extern HIDDEN int setcontext (const ucontext_t *ucp);
+
 extern int mips_local_resume (unw_addr_space_t as, unw_cursor_t *cursor,
                              void *arg);
 

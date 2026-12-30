@@ -906,6 +906,50 @@ if not unw_remote_only
             override_options: _opts,
         )
         test(_exe.name(), _exe, env: _env)
+    elif target_machine.cpu_family() in ['mips', 'mips64']
+        _exe = executable(
+            'Lmips-test-resume',
+            'mips-test-resume.c',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'Gmips-test-resume',
+            'mips-test-resume.c',
+            link_with: [libunwind_generic_lib, libunwind_lib],
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'mips-test-signal-frame',
+            'mips-test-signal-frame.c',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
+
+        _exe = executable(
+            'mips-test-mips16',
+            'mips-test-mips16.c',
+            'mips-test-mips16-asm.S',
+            c_args: ['-DUNW_LOCAL_ONLY'],
+            link_with: libunwind_lib,
+            include_directories: _inc,
+            dependencies: [libc_deps],
+            override_options: _opts,
+        )
+        test(_exe.name(), _exe, env: _env)
     elif target_machine.cpu_family() == 'arm'
         _exe = executable(
             'Garm-test-debug-frame-bt',

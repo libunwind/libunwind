@@ -490,8 +490,9 @@ fetch_proc_info (struct dwarf_cursor *c, unw_word_t ip)
 
   if (c->use_prev_instr)
     {
-#if defined(__arm__)
-      /* On arm, the least bit denotes thumb/arm mode, clear it. */
+#if defined(__arm__) || defined(__mips__)
+      /* On arm and mips, the least bit denotes the thumb or MIPS16/microMIPS
+         mode, clear it. */
       ip &= ~(unw_word_t)0x1;
 #endif
       --ip;
@@ -595,6 +596,10 @@ parse_fde (struct dwarf_cursor *c, unw_word_t ip, dwarf_state_record_t *sr)
   dwarf_stackable_reg_state_t *rs_stack = NULL;
   /* Process up to current `ip` for signal frame and `ip - 1` for normal call frame
      See `c->use_prev_instr` use in `fetch_proc_info` for details. */
+#if defined(__arm__) || defined(__mips__)
+  if (c->use_prev_instr)
+    ip &= ~(unw_word_t)0x1;
+#endif
   ret = run_cfi_program (c, sr, &curr_ip, ip - c->use_prev_instr, &addr, dci->fde_instr_end,
 			 &rs_stack, dci);
   empty_rstate_stack(&rs_stack);

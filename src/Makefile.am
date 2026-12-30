@@ -824,7 +824,8 @@ libunwind_local_la_SOURCES =               \
 	mips/Lregs.c                           \
 	mips/Lreg_states_iterate.c             \
 	mips/Lresume.c                         \
-	mips/Lstep.c
+	mips/Lstep.c                           \
+	mips/setcontext.S
 
 libunwind_setjmp_la_SOURCES += mips/siglongjmp.S
 endif # ARCH_MIPS
@@ -846,6 +847,10 @@ libunwind_mips_la_SOURCES =                    \
 	mips/Greg_states_iterate.c             \
 	mips/Gresume.c                         \
 	mips/Gstep.c
+if !REMOTE_ONLY
+# setcontext() is internal to each library that resumes local cursors.
+libunwind_mips_la_SOURCES += mips/setcontext.S
+endif
 libunwind_mips_la_LDFLAGS =                    \
 	$(COMMON_SO_LDFLAGS)                   \
 	-version-info $(SOVERSION)
