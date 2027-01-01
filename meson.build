@@ -350,7 +350,7 @@ if get_option('weak_backtrace')
     cfg.set('CONFIG_WEAK_BACKTRACE', 1)
 endif
 if get_option('per_thread_cache')
-    cfg.set('HAVE__CACHE_PER_THREAD', 1)
+    cfg.set('HAVE___CACHE_PER_THREAD', 1)
 endif
 if get_option('debug_frame').require(
     not unw_remote_only,
