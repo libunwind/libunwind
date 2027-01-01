@@ -58,7 +58,7 @@ option(
     'per_thread_cache',
     type: 'boolean',
     value: false,
-    description: 'build with support for UNW_CACHE_PER_THREAD (whih imposes a high TLS memory usage)',
+    description: 'build with support for UNW_CACHE_PER_THREAD (which imposes a high TLS memory usage)',
 )
 option(
     'block_signals',
