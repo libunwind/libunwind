@@ -160,7 +160,7 @@ if BUILD_SETJMP
 endif
 
 if USE_DWARF
- check_PROGRAMS_cdep += test-dwarf-encoded-pointer
+ check_PROGRAMS_cdep += test-dwarf-encoded-pointer test-dwarf-expr-branch
 endif
 
 if USE_ELF32
@@ -424,6 +424,7 @@ test_elf64_find_section_LDADD = $(LIBUNWIND_internal)
 test_elf32_dynamic_symtab_LDADD = $(LIBUNWIND_internal)
 test_elf64_dynamic_symtab_LDADD = $(LIBUNWIND_internal)
 test_dwarf_encoded_pointer_LDADD = $(LIBUNWIND_internal)
+test_dwarf_expr_branch_LDADD = $(LIBUNWIND_internal)
 Gtest_init_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)
 Gtest_resume_sig_rt_LDADD = $(LIBUNWIND) $(LIBUNWIND_local)

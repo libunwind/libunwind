@@ -234,6 +234,27 @@ dwarf_stack_aligned(unw_addr_space_t as, void *arg, unw_word_t cfa_addr,
   return 1;
 }
 
+/* Move *addr by the signed byte count of a DW_OP_skip or DW_OP_bra.  The
+   displacement comes from the unwind info, so the target has to land back
+   inside the expression: otherwise the evaluator carries on decoding opcodes
+   from whatever is mapped before or after it.  */
+static inline int
+branch_to (unw_word_t start_addr, unw_word_t end_addr, unw_word_t *addr,
+           int16_t displacement)
+{
+  unw_word_t target = *addr + (unw_word_t) (unw_sword_t) displacement;
+
+  if (target < start_addr || target > end_addr)
+    {
+      Debug (1, "branch target 0x%lx outside expression [0x%lx,0x%lx]\n",
+             (unsigned long) target, (unsigned long) start_addr,
+             (unsigned long) end_addr);
+      return -UNW_EINVAL;
+    }
+  *addr = target;
+  return 0;
+}
+
 /* The expression at *addr is read through expr_as, which is the local address
    space for .debug_frame. The memory the expression refers to is read through
    c->as.  */
@@ -242,7 +263,8 @@ dwarf_eval_expr (struct dwarf_cursor *c, unw_addr_space_t expr_as, void *expr_ar
                  unw_word_t stack_val, unw_word_t *addr, unw_word_t len,
                  unw_word_t *valp, int *is_register)
 {
-  unw_word_t operand1 = 0, operand2 = 0, tmp1, tmp2 = 0, tmp3, end_addr;
+  unw_word_t operand1 = 0, operand2 = 0, tmp1, tmp2 = 0, tmp3;
+  unw_word_t start_addr, end_addr;
   uint8_t opcode, operands_signature, u8;
   unw_addr_space_t as;
   unw_accessors_t *a, *expr_a;
@@ -296,6 +318,7 @@ if (stackerror)                                 \
   arg = c->as_arg;
   a = unw_get_accessors_int (as);
   expr_a = unw_get_accessors_int (expr_as);
+  start_addr = *addr;
   end_addr = *addr + len;
   *is_register = 0;
 
@@ -682,14 +705,18 @@ if (stackerror)                                 \
 
         case DW_OP_skip:
           Debug (15, "OP_skip(%d)\n", (int16_t) operand1);
-          *addr += (int16_t) operand1;
+          if ((ret = branch_to (start_addr, end_addr, addr,
+                                (int16_t) operand1)) < 0)
+            return ret;
           break;
 
         case DW_OP_bra:
           Debug (15, "OP_skip(%d)\n", (int16_t) operand1);
           tmp1 = pop ();
-          if (tmp1)
-            *addr += (int16_t) operand1;
+          if (tmp1
+              && (ret = branch_to (start_addr, end_addr, addr,
+                                   (int16_t) operand1)) < 0)
+            return ret;
           break;
 
         case DW_OP_nop:
