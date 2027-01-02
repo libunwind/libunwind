@@ -10,10 +10,12 @@
 
 /* A section header's sh_offset and sh_size come from the file being
    unwound, so find_section() has to confirm that a section really lies
-   inside the mapped image before handing its header back.  The image here
-   is placed after a 64-byte guard area holding a decoy string table, so a
-   section offset that wraps resolves to readable memory outside the image
-   and the checks below stay deterministic.  */
+   inside the mapped image before handing its header back, and its sh_name
+   has to name a string inside the section name string table.  The image
+   here sits between two decoy string tables, one in a 64-byte guard area
+   ahead of it and one behind it, so a section offset that wraps or a name
+   offset that runs past the table resolves to readable memory outside the
+   image and the checks below stay deterministic.  */
 
 #define GUARD_LEN     64
 #define SHSTRTAB_OFF  64
@@ -23,10 +25,12 @@
 #define SHTAB_OFF     104
 #define NUM_SECTIONS  3
 #define IMAGE_LEN     (SHTAB_OFF + NUM_SECTIONS * sizeof (Elf64_Shdr))
+#define TAIL_OFF      IMAGE_LEN
+#define TAIL_LEN      24
 
 static union
   {
-    char bytes[GUARD_LEN + IMAGE_LEN];
+    char bytes[GUARD_LEN + IMAGE_LEN + TAIL_LEN];
     Elf64_Ehdr align;
   }
 backing;
@@ -43,8 +47,9 @@ build_image (struct elf_image *ei)
 
   memset (&backing, 0, sizeof (backing));
 
-  /* The decoy string table in the guard area names .debug_frame too.  */
+  /* The decoy string tables around the image name .debug_frame too.  */
   memcpy (backing.bytes + 11, ".debug_frame", 12);
+  memcpy (IMAGE + TAIL_OFF + 11, ".debug_frame", 12);
 
   memcpy (ehdr->e_ident, ELFMAG, SELFMAG);
   ehdr->e_ident[EI_CLASS] = ELFCLASS64;
@@ -109,6 +114,14 @@ main (void)
   found = _Uelf64_find_section (&ei, ".debug_frame");
   UNW_TEST_ASSERT (found == NULL, "%s",
 		   "string table outside the image was accepted");
+
+  /* A section name offset past the end of the section name string table,
+     where the decoy name after the image sits.  */
+  shdr = build_image (&ei);
+  shdr[2].sh_name = (Elf64_Word) (TAIL_OFF - SHSTRTAB_OFF + 11);
+  found = _Uelf64_find_section (&ei, ".debug_frame");
+  UNW_TEST_ASSERT (found == NULL, "%s",
+		   "section name outside the string table was accepted");
 
   /* A string table index with no section header behind it.  */
   shdr = build_image (&ei);
